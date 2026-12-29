@@ -10,7 +10,7 @@ from __future__ import annotations
 import errno
 import inspect
 import os
-import tempfile
+import socket
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -25,6 +25,7 @@ from dl_coursera.define import (
 )
 from dl_coursera_run import crawl, gather_dl_tasks
 
+from coursera_app import tmpstore
 from coursera_app.errors import (
     AppError,
     AuthExpired,
@@ -33,9 +34,16 @@ from coursera_app.errors import (
     DiskError,
     EngineError,
     NetworkError,
+    PathTooLong,
     RateLimited,
+    StorageError,
 )
-from coursera_app.security import safe_course_dir, safe_file_path
+from coursera_app.security import (
+    check_course_path,
+    clean_cookie,
+    safe_course_dir,
+    safe_file_path,
+)
 
 
 @dataclass(frozen=True)
@@ -68,6 +76,7 @@ def select(tasks: Sequence[Task], types: Sequence[str]) -> list[Task]:
 
 
 _DISK_ERRNOS = {errno.ENOSPC, getattr(errno, "EDQUOT", errno.ENOSPC)}
+_DISK_WINERRORS = {39, 112}  # ERROR_HANDLE_DISK_FULL, ERROR_DISK_FULL
 
 
 def map_engine_error(exc: BaseException) -> AppError:
@@ -90,76 +99,62 @@ def map_engine_error(exc: BaseException) -> AppError:
         return BadResponse("Coursera returned a reply that is not valid JSON.")
     if isinstance(exc, requests.RequestException):
         return NetworkError(f"Network problem while talking to Coursera ({type(exc).__name__}).")
-    if isinstance(exc, OSError) and exc.errno in _DISK_ERRNOS:
-        return DiskError("The download disk is full.")
+    if isinstance(exc, (ConnectionError, TimeoutError, socket.gaierror)):
+        return NetworkError(f"Network problem while talking to Coursera ({type(exc).__name__}).")
+    if isinstance(exc, OSError):
+        # Fixed messages only: str(exc) can carry local paths.
+        if exc.errno in _DISK_ERRNOS or getattr(exc, "winerror", None) in _DISK_WINERRORS:
+            return DiskError("The download disk is full.")
+        if isinstance(exc, PermissionError):
+            return StorageError("Permission was denied while writing files.")
+        if exc.errno == errno.ENAMETOOLONG:
+            return PathTooLong("A file path is too long for this system.")
+        return StorageError(f"A file or folder could not be written ({type(exc).__name__}).")
     return EngineError(f"The download engine failed ({type(exc).__name__}).")
 
 
 def _netscape_line(cookie: dict) -> str | None:
-    name = str(cookie.get("name") or "")
-    domain = str(cookie.get("domain") or ".coursera.org")
-    if not name or "coursera.org" not in domain:
+    c = clean_cookie(cookie)
+    if c is None:
         return None
-    try:
-        expires = int(float(cookie.get("expires") or 0))
-    except (TypeError, ValueError):
-        expires = 0
     return "\t".join(
         [
-            domain,
-            "TRUE" if domain.startswith(".") else "FALSE",
-            str(cookie.get("path") or "/"),
-            "TRUE" if cookie.get("secure") else "FALSE",
-            str(expires),
-            name,
-            str(cookie.get("value") or ""),
+            c["domain"],
+            "TRUE" if c["domain"].startswith(".") else "FALSE",
+            c["path"],
+            "TRUE" if c["secure"] else "FALSE",
+            str(c["expires"]),
+            c["name"],
+            c["value"],
         ]
     )
 
 
-COOKIE_TMP_DIR = os.path.join("data", "tmp")
-_COOKIE_PREFIX = "coursera_"
-_COOKIE_SUFFIX = ".cookies.txt"
+COOKIE_TMP_DIR = tmpstore.default_dir()
 
 
 def write_cookie_file(cookies: Iterable[dict], tmp_dir: str | None = None) -> str:
-    """Write the engine's Netscape cookie file under data/tmp with mode 0600 (roadmap 3.3).
+    """Write the engine's Netscape cookie file to private temporary storage (roadmap 3.3).
 
-    All coursera.org cookies are kept: the full browser set was added on purpose
+    All valid coursera.org cookies are kept: the full browser set was added on purpose
     (commit 4207d8d). Trying CAUTH only needs a live check (M8), see the M2 report.
+    Release the file with ``remove_cookie_file``.
     """
     lines = [line for c in cookies if (line := _netscape_line(c))]
     if not lines:
         raise AuthExpired("No Coursera cookies are available. Connect first.")
-    tmp_dir = tmp_dir or COOKIE_TMP_DIR
-    os.makedirs(tmp_dir, exist_ok=True)
-    fd, path = tempfile.mkstemp(prefix=_COOKIE_PREFIX, suffix=_COOKIE_SUFFIX, dir=tmp_dir)
-    try:
-        os.chmod(path, 0o600)  # mkstemp already uses 0600 on POSIX; Windows ignores it
-        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
-            fh.write("# Netscape HTTP Cookie File\n" + "\n".join(lines) + "\n")
-    except BaseException:
-        os.remove(path)
-        raise
-    return path
+    text = "# Netscape HTTP Cookie File\n" + "\n".join(lines) + "\n"
+    return tmpstore.create(text, tmp_dir or COOKIE_TMP_DIR)
+
+
+def remove_cookie_file(path: str) -> None:
+    tmpstore.remove(path)
 
 
 def sweep_cookie_files(tmp_dir: str | None = None) -> int:
-    """Delete cookie files left by a crash. Call once at startup. Returns how many were removed."""
-    tmp_dir = tmp_dir or COOKIE_TMP_DIR
-    removed = 0
-    try:
-        names = os.listdir(tmp_dir)
-    except OSError:
-        return 0
-    for name in names:
-        if name.startswith(_COOKIE_PREFIX) and name.endswith(_COOKIE_SUFFIX):
-            try:
-                os.remove(os.path.join(tmp_dir, name))
-                removed += 1
-            except OSError:
-                pass
-    return removed
+    """Delete stale cookie files (never another running instance's). Returns how many."""
+    dirs = [tmp_dir] if tmp_dir else {COOKIE_TMP_DIR, tmpstore.LEGACY_DIR}
+    return sum(tmpstore.sweep(d) for d in dirs)
 
 
 def _call_crawl(cookie_file: str, slug: str, output_dir: str):
@@ -197,9 +192,11 @@ def crawl_and_gather(
     ``refresh`` is accepted for the API; cache refresh is roadmap 4.4 (task 17).
     Every failure leaves as a typed AppError.
     """
-    course_dir = safe_course_dir(output_dir, slug)
-    cookie_file = write_cookie_file(cookies, tmp_dir)
+    cookie_file = None
     try:
+        course_dir = safe_course_dir(output_dir, slug)
+        check_course_path(course_dir)
+        cookie_file = write_cookie_file(cookies, tmp_dir)
         # dl_coursera writes <outdir>/<slug>/.cache/crawl.pkl but does not create the folder.
         os.makedirs(os.path.join(course_dir, ".cache"), exist_ok=True)
         course = _call_crawl(cookie_file, slug, output_dir)
@@ -208,7 +205,5 @@ def crawl_and_gather(
     except Exception as exc:  # noqa: BLE001 - every exception leaves typed
         raise map_engine_error(exc) from exc
     finally:
-        try:
-            os.remove(cookie_file)
-        except OSError:
-            pass
+        if cookie_file:
+            remove_cookie_file(cookie_file)

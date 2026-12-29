@@ -30,7 +30,8 @@ def connect_with_cauth(cauth: str) -> CourseraConnection:
     if not cauth:
         raise CourseraAuthenticationError("A Coursera CAUTH cookie is required.")
     return CourseraConnection(
-        cookies=[{"name": "CAUTH", "value": cauth, "domain": ".coursera.org", "path": "/"}]
+        cookies=[{"name": "CAUTH", "value": cauth, "domain": ".coursera.org", "path": "/",
+                  "secure": True}]
     )
 
 

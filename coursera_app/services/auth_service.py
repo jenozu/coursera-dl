@@ -9,9 +9,11 @@ and reads ``linked["courses.v1"][*]["slug"]``.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from urllib.parse import urlsplit
 
 import requests
 
+from coursera_app import security
 from coursera_app.errors import AuthExpired, BadResponse, NetworkError, RateLimited
 
 MEMBERSHIPS_URL = (
@@ -19,6 +21,7 @@ MEMBERSHIPS_URL = (
     "?includes=courseId,courses.v1&q=me&showHidden=true&filter=current,preEnrolled"
 )
 TIMEOUT = (10, 30)  # connect, read seconds
+_SCHEME = "https"  # tests on the loopback fake server override this; nothing else does
 
 
 class SessionStore:
@@ -38,19 +41,21 @@ class SessionStore:
         from coursera_app.browser_auth import read_coursera_cookies_from_browser
 
         cookies = read_coursera_cookies_from_browser(browser)
-        if not any(c.get("name") == "CAUTH" and c.get("value") for c in cookies):
+        valid = [dict(c) for c in cookies if security.clean_cookie(c)]
+        if not any(c["name"] == "CAUTH" and c.get("value") for c in valid):
             raise AuthExpired(f"No Coursera sign-in found in {browser}.")
-        self._cookies = [dict(c) for c in cookies]
+        self._cookies = valid
         self.source = browser
 
     def connect_manual(self, cauth: str) -> None:
         cauth = (cauth or "").strip()
         if not cauth:
             raise AuthExpired("A CAUTH value is required.")
-        self._cookies = [
-            {"name": "CAUTH", "value": cauth, "domain": ".coursera.org", "path": "/",
-             "secure": True, "expires": 0}
-        ]
+        cookie = {"name": "CAUTH", "value": cauth, "domain": ".coursera.org", "path": "/",
+                  "secure": True, "expires": 0}
+        if not security.clean_cookie(cookie):
+            raise AuthExpired("That CAUTH value contains characters a cookie cannot hold.")
+        self._cookies = [cookie]
         self.source = "manual"
 
     def disconnect(self) -> None:
@@ -76,16 +81,18 @@ def check_session(store: SessionStore) -> str:
 def fetch_course_slugs(
     cookies: Sequence[dict], *, url: str = MEMBERSHIPS_URL, timeout=TIMEOUT
 ) -> list[str]:
-    """One memberships request; returns enrolled course slugs or raises a typed AppError."""
-    jar = {
-        str(c["name"]): str(c.get("value") or "")
-        for c in cookies
-        if c.get("name") and "coursera.org" in str(c.get("domain") or ".coursera.org")
-    }
-    if not jar.get("CAUTH"):
-        raise AuthExpired("No CAUTH cookie is available. Connect first.")
+    """One memberships request; returns enrolled course slugs or raises a typed AppError.
+
+    Cookies keep their domain, path and secure scope, and redirects are not followed.
+    """
+    jar = security.cookie_jar(cookies)
+    if not any(c.name == "CAUTH" and c.value for c in jar):
+        raise AuthExpired("No usable CAUTH cookie is available. Connect first.")
+    target = urlsplit(url)
+    if target.scheme != _SCHEME or not security.is_allowed_domain(target.hostname or ""):
+        raise NetworkError("Refusing to send Coursera cookies to an unexpected address.")
     try:
-        resp = requests.get(url, cookies=jar, timeout=timeout)
+        resp = requests.get(url, cookies=jar, timeout=timeout, allow_redirects=False)
     except requests.RequestException as exc:
         raise NetworkError(
             f"Could not reach Coursera ({type(exc).__name__})."

@@ -9,6 +9,7 @@ from pathlib import Path
 
 from coursera_app import engine
 from coursera_app.downloader import ItemResult, download_one
+from coursera_app.errors import DiskError
 from coursera_app.services.download_service import summarize
 
 
@@ -83,7 +84,10 @@ def download_course(
     Raises typed ``coursera_app.errors.AppError`` subclasses (roadmap 2.1); no blanket
     ``DownloadEngineError(str(exc))`` wrapping.
     """
-    os.makedirs(output_dir, exist_ok=True)
+    try:
+        os.makedirs(output_dir, exist_ok=True)
+    except OSError as exc:
+        raise engine.map_engine_error(exc) from exc
     tasks = engine.crawl_and_gather(cookies=cookies, slug=course_slug, output_dir=output_dir)
     raw = [{"url": t.url, "filename": t.path} for t in tasks]
     filtered_tasks = _filter_download_tasks(raw, selected_types)
@@ -102,7 +106,13 @@ def download_course(
         if not inside:
             results.append(ItemResult(task["filename"], "failed", "path_outside_output"))
             continue
-        results.append(download_one(task["url"], target, cancel=cancel))
+        try:
+            results.append(download_one(task["url"], target, cancel=cancel))
+        except OSError as exc:
+            error = engine.map_engine_error(exc)
+            if isinstance(error, DiskError):  # every later file would fail too
+                raise error from exc
+            results.append(ItemResult(target, "failed", error.code))
 
     summary = summarize(
         [{"status": r.status, "file": os.path.basename(r.path), "reason": r.error_code} for r in results]

@@ -82,7 +82,7 @@ def test_cookie_file_removed_on_success_error_and_cancel(monkeypatch, tmp_path, 
     if os.name == "posix":
         assert seen["mode"] == 0o600
     assert not os.path.exists(seen["file"])
-    assert list(tmp_dir.iterdir()) == []
+    assert list(tmp_dir.iterdir()) == []  # no cookie file and no lock file
 
 
 def test_stale_cookie_files_swept_at_startup(tmp_path):
@@ -95,8 +95,15 @@ def test_stale_cookie_files_swept_at_startup(tmp_path):
     assert engine.sweep_cookie_files(str(tmp_path / "missing")) == 0
 
 
-def test_cookie_file_default_location_is_data_tmp():
-    assert engine.COOKIE_TMP_DIR == os.path.join("data", "tmp")
+def test_cookie_file_default_location(monkeypatch, tmp_path):
+    """data/tmp, except on Windows where the per-user LOCALAPPDATA folder is used."""
+    from coursera_app import tmpstore
+
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    expected = os.path.join("data", "tmp")
+    if os.name == "nt":
+        expected = os.path.join(str(tmp_path), "coursera-downloader", "tmp")
+    assert tmpstore.default_dir() == expected
 
 
 def _http_error(status):

@@ -7,7 +7,7 @@ from coursera_app.services.auth_service import fetch_course_slugs
 
 pytestmark = pytest.mark.unit
 
-URL = "https://api.coursera.test/memberships"
+URL = "https://api.coursera.org/memberships-test"  # mocked, never contacted
 
 
 @pytest.mark.skip(reason="roadmap 3.1 (task 21)")
@@ -30,8 +30,8 @@ def test_cached_course_still_triggers_session_check():
     """Audit M-2: the engine's cache must not hide an expired session."""
 
 
-def test_list_courses_success_against_fake_server(fake_coursera, cookies):
-    slugs = fetch_course_slugs(cookies, url=f"{fake_coursera.base_url}/memberships")
+def test_list_courses_success_against_fake_server(fake_coursera, loopback_cookies):
+    slugs = fetch_course_slugs(loopback_cookies, url=f"{fake_coursera.base_url}/memberships")
     assert slugs == ["sample-course-one", "sample-course-two"]
 
 
@@ -95,7 +95,7 @@ def test_request_uses_timeout_and_sends_cauth(cookies, monkeypatch):
     monkeypatch.setattr(requests, "get", spy)
     responses.get(URL, json={"linked": {"courses.v1": []}})
     fetch_course_slugs(cookies, url=URL)
-    assert seen["timeout"] and seen["cookies"]["CAUTH"] == "fake-token"
+    assert seen["timeout"] and seen["cookies"].get("CAUTH") == "fake-token"
 
 
 def test_no_legacy_coursera_import_anywhere():
@@ -139,10 +139,10 @@ def test_session_store_browser_without_cauth_is_rejected(monkeypatch):
         SessionStore().connect_from_browser("firefox")
 
 
-def test_list_courses_uses_store_cookies(fake_coursera):
+def test_list_courses_uses_store_cookies(fake_coursera, loopback_cookies):
     from coursera_app.services.auth_service import SessionStore, list_courses
 
     store = SessionStore()
-    store.connect_manual("fake-token")
+    store._cookies = loopback_cookies  # connect_manual scopes to .coursera.org only
     slugs = list_courses(store, url=f"{fake_coursera.base_url}/memberships")
     assert slugs == ["sample-course-one", "sample-course-two"]

@@ -16,6 +16,26 @@ def fake_coursera():
         server.stop()
 
 
+@pytest.fixture(autouse=True)
+def _isolated_cookie_dir(monkeypatch, tmp_path):
+    """No test writes to, or sweeps, the real temporary cookie folder."""
+    from coursera_app import engine, tmpstore
+
+    monkeypatch.setattr(engine, "COOKIE_TMP_DIR", str(tmp_path / "cookie-tmp"))
+    monkeypatch.setattr(tmpstore, "LEGACY_DIR", str(tmp_path / "cookie-legacy"))
+
+
+@pytest.fixture
+def loopback_cookies(monkeypatch):
+    """Cookies for the fake server. Only this test-time patch lets 127.0.0.1 over http."""
+    from coursera_app import security
+    from coursera_app.services import auth_service
+
+    monkeypatch.setattr(security, "COOKIE_DOMAIN", "127.0.0.1")
+    monkeypatch.setattr(auth_service, "_SCHEME", "http")
+    return [{"domain": "127.0.0.1", "path": "/", "name": "CAUTH", "value": "fake-token"}]
+
+
 @pytest.fixture
 def cookies():
     return [
