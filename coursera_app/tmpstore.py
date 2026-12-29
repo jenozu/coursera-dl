@@ -14,6 +14,7 @@ import tempfile
 import time
 from collections.abc import Mapping
 
+from coursera_app import winsec
 from coursera_app.errors import StorageError
 
 log = logging.getLogger(__name__)
@@ -29,8 +30,8 @@ _held: dict[str, int] = {}  # cookie path -> lock descriptor
 def default_dir(os_name: str | None = None, env: Mapping[str, str] | None = None) -> str:
     """``data/tmp`` on POSIX; on Windows a folder under LOCALAPPDATA, or StorageError.
 
-    Windows has no fallback: ``data/tmp`` inherits whatever permissions the app folder has,
-    which this app does not verify. LOCALAPPDATA must be an existing, absolute, non-UNC folder.
+    Windows has no fallback location. LOCALAPPDATA must be an existing, absolute, non-UNC folder.
+    Its permissions are not trusted: ``create`` sets and verifies them (see ``winsec``).
     """
     os_name = os_name or os.name
     env = os.environ if env is None else env
@@ -67,7 +68,9 @@ def _try_lock(fd: int) -> bool:
 
 def _private_dir(directory: str) -> None:
     os.makedirs(directory, mode=0o700, exist_ok=True)
-    if os.name == "posix":
+    if os.name == "nt":
+        winsec.restrict_directory(directory)
+    elif os.name == "posix":
         info = os.lstat(directory)
         if os.path.islink(directory) or info.st_uid != os.getuid():
             raise StorageError("The temporary folder is not private to this user.")
@@ -87,7 +90,10 @@ def create(text: str, directory: str) -> str:
         if not _try_lock(lock_fd):
             raise StorageError("Could not lock a temporary file.")
         _held[path] = lock_fd
-        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        if os.name == "nt":
+            fd = winsec.create_private_file(path)  # verified before anything is written
+        else:
+            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         try:
             fh = os.fdopen(fd, "w", encoding="utf-8", newline="\n")
         except BaseException:

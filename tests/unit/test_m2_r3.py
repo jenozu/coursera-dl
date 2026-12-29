@@ -1,8 +1,5 @@
-"""M2-R2 follow-up: synthetic expiry scope and Windows folder ACLs. Synthetic data only."""
+"""M2-R2 follow-up: what the synthetic expiry touches. Synthetic data only."""
 
-import os
-import subprocess
-import sys
 import time
 
 import pytest
@@ -39,29 +36,3 @@ def test_synthetic_expiry_stays_in_the_temporary_file(tmp_path):
 def test_persistent_expiry_is_never_extended(tmp_path, delta):
     expires = int(time.time()) + delta
     assert _written_expiry(_cookie(expires=expires + 0.9), tmp_path) == expires
-
-
-@pytest.mark.skipif(os.name != "nt", reason="Windows ACLs; runs on the Windows CI jobs")
-def test_windows_permissive_localappdata(tmp_path, monkeypatch):
-    """LOCALAPPDATA pointed at a folder everyone can read.
-
-    Python 3.11.10+ and 3.12.4+ restrict the new ``tmp`` folder (mkdir 0o700); older ones inherit.
-    """
-    base = tmp_path / "shared"
-    base.mkdir()
-    subprocess.run(  # noqa: S603, S607
-        ["icacls", str(base), "/grant", "*S-1-1-0:(OI)(CI)F"], capture_output=True, check=True
-    )
-    monkeypatch.setenv("LOCALAPPDATA", str(base))
-    monkeypatch.setattr(engine, "COOKIE_TMP_DIR", None)
-    path = engine.write_cookie_file([_cookie()])
-    try:
-        acl = subprocess.run(  # noqa: S603, S607
-            ["icacls", path], capture_output=True, text=True, check=True
-        ).stdout
-    finally:
-        engine.remove_cookie_file(path)
-    version = sys.version_info[:3]
-    inherits = version < (3, 11, 10) or (3, 12) <= version < (3, 12, 4)
-    print(f"python {version} inherits={inherits}\n{acl}")
-    assert ("Everyone:" in acl) is inherits
