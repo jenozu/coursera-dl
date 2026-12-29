@@ -144,12 +144,12 @@
       {
         "title": "Logging with secret redaction (roadmap 2.3)",
         "description": "Rotating file log in data/logs/ with a filter masking CAUTH, cookie values and signed-URL query strings.",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           7
         ],
-        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. File: coursera_app/logging_setup.py.",
+        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. File: coursera_app/logging_setup.py.\n\n[2026-12-29T15:42:46-05:00] built: logging_setup.redact + RedactingFilter (masks CAUTH in = / : / quoted forms, Cookie and Set-Cookie header values, cookie dict value fields, and the whole query string of any http(s) URL, also in exception text); setup_logging adds one idempotent RotatingFileHandler data/logs/app.log 1MB x3. Not yet wired into app.py (task scope is logging_setup.py; main.py wiring is M5). tests: test_logging_redaction 10 passed; ruff clean.",
         "testStrategy": ".venv/Scripts/python.exe -m pytest -q tests/unit/test_logging_redaction.py",
         "complexity": 4,
         "review": true,
@@ -839,7 +839,7 @@
         }
       ],
       "created": "2026-11-16",
-      "updated": "2026-12-29T15:42:15-05:00",
+      "updated": "2026-12-29T15:42:46-05:00",
       "goal": "Reliable local download manager (FastAPI + plain HTML/JS, Windows, 127.0.0.1 only) for Coursera material the user's own account is enrolled in.",
       "non_goals": [
         "No bypassing Coursera auth, enrollment, paywalls or DRM",

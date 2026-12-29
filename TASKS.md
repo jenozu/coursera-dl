@@ -3,7 +3,7 @@
 Generated from `.taskmaster/tasks/tasks.json` (the source of truth). Never edit by hand; regenerate with
 `python .taskmaster/render_tasks_md.py`.
 
-**Progress: 8/39 tasks done.**
+**Progress: 9/39 tasks done.**
 
 ## Phase 0 - Prep
 
@@ -37,7 +37,7 @@ Generated from `.taskmaster/tasks/tasks.json` (the source of truth). Never edit 
 - [x] **8. Remove legacy coursera-dl; list courses via memberships endpoint (roadmap 2.2, M-1)** _(after 7)_\
   One requests call with timeouts, status handling and JSON-shape checks; delete coursera-dl from setup, README and requirements.\
   _Test:_ .venv/Scripts/python.exe -m pytest -q tests/unit/test_auth_service.py
-- [ ] **9. Logging with secret redaction (roadmap 2.3)** _(after 7)_\
+- [x] **9. Logging with secret redaction (roadmap 2.3)** _(after 7)_\
   Rotating file log in data/logs/ with a filter masking CAUTH, cookie values and signed-URL query strings.\
   _Test:_ .venv/Scripts/python.exe -m pytest -q tests/unit/test_logging_redaction.py
 - [ ] **10. Settings module (roadmap 2.4)** _(after 7)_\
