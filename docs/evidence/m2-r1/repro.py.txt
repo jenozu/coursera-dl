@@ -1,0 +1,80 @@
+"""Reproductions against the reviewed checkpoint. Synthetic values only; loopback servers only."""
+import errno, io, logging, os, sqlite3, sys, tempfile, threading
+from http.cookiejar import MozillaCookieJar
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+sys.path.insert(0, sys.argv[1])
+from coursera_app import engine, security, logging_setup, download_engine
+from coursera_app.services import auth_service
+
+def serve(fn):
+    class H(BaseHTTPRequestHandler):
+        def log_message(self,*a): pass
+        def do_GET(self): fn(self)
+    s=ThreadingHTTPServer(("127.0.0.1",0),H); threading.Thread(target=s.serve_forever,daemon=True).start(); return s
+
+print("## F01")
+for d in (".evilcoursera.org","coursera.org.attacker.test","attacker.test/coursera.org"):
+    print(f"  domain {d!r} written to cookie file:", engine._netscape_line({"name":"CAUTH","value":"FAKE","domain":d}) is not None)
+line=engine._netscape_line({"name":"a","value":"v\n.attacker.test\tTRUE\t/\tFALSE\t9999999999\tinjected\tx","domain":".coursera.org"})
+print("  newline in value yields lines:", len(line.split("\n")) if line else "rejected (no line written)")
+got={}
+def target(h):
+    got["cookie"]=h.headers.get("Cookie"); h.send_response(200); h.end_headers(); h.wfile.write(b'{"linked":{"courses.v1":[]}}')
+t=serve(target)
+def redir(h):
+    h.send_response(302); h.send_header("Location",f"http://localhost:{t.server_port}/x"); h.end_headers()
+r=serve(redir)
+try: auth_service.fetch_course_slugs([{"name":"CAUTH","value":"FAKE","domain":".coursera.org","secure":True}],url=f"http://127.0.0.1:{r.server_port}/m")
+except Exception as e: print("  refused:", type(e).__name__)
+print("  secure .coursera.org cookie received by another host over http after redirect:", got.get("cookie"))
+with tempfile.TemporaryDirectory() as d:
+    p=engine.write_cookie_file([{"name":"CAUTH","value":"FAKE","domain":".coursera.org","path":"/","secure":True,"expires":0}],d)
+    j=MozillaCookieJar(); j.load(p); print("  (adjacent) cookies MozillaCookieJar loads for expires=0:", len(j))
+    try:
+        import rookiepy
+        db=os.path.join(d,"cookies.sqlite"); c=sqlite3.connect(db)
+        c.execute("create table moz_cookies(id integer primary key, host text, path text, isSecure int, expiry int, name text, value text, isHttpOnly int, sameSite int)")
+        for h in (".coursera.org",".evilcoursera.org",".coursera.org.attacker.test"):
+            c.execute("insert into moz_cookies(host,path,isSecure,expiry,name,value,isHttpOnly,sameSite) values(?, '/',1,9999999999,'CAUTH','FAKE',0,0)",(h,))
+        c.commit(); c.close()
+        if hasattr(security, "clean_cookie"): print("  after app validation:", [x["domain"] for x in rookiepy.firefox_based(db,["coursera.org"]) if security.clean_cookie(x)])
+        print("  rookiepy filter ['coursera.org'] returns:", [x["domain"] for x in rookiepy.firefox_based(db,["coursera.org"])])
+    except Exception as e: print("  rookiepy probe failed:", type(e).__name__, e)
+
+print("## F02")
+root=tempfile.mkdtemp()
+for label,parts,mx,seen in (("long parent",["d"*80,"e"*80,"f"*80,"v.mp4"],240,None),
+    ("collision suffix",["v"*100+".mp4"],len(os.path.realpath(root))+40,{None})):
+    s=set() if seen else None
+    try:
+        a=security.safe_file_path(root,parts,s,max_path=mx); b=security.safe_file_path(root,parts,s,max_path=mx) if seen else a
+        print(f"  {label}: limit {mx}, got {len(a)}, {len(b)}")
+    except Exception as e: print(f"  {label}: limit {mx}, {type(e).__name__}")
+for n in ("CONIN$","COM\u00b9.txt"): print(f"  reserved {n!r} ->", repr(security.sanitize_segment(n)))
+p=security.safe_file_path(root,["\U0001F600"*79+".pdf"],max_path=len(os.path.realpath(root))+60)
+print("  emoji UTF-16 units vs limit:", len(p.encode("utf-16-le"))//2, len(os.path.realpath(root))+60)
+
+print("## F03")
+d=tempfile.mkdtemp()
+active=engine.write_cookie_file([{"name":"CAUTH","value":"FAKE","domain":".coursera.org"}],d)
+engine.sweep_cookie_files(d)  # second instance starting up
+print("  active file survives another instance's sweep:", os.path.exists(active))
+
+print("## F04")
+def show(label,fn):
+    try: fn(); print(f"  {label}: no error")
+    except Exception as e: print(f"  {label}: {type(e).__name__}")
+f=os.path.join(tempfile.mkdtemp(),"afile"); open(f,"w").close()
+ck=[{"name":"CAUTH","value":"FAKE","domain":".coursera.org"}]
+show("cookie dir cannot be created",lambda: engine.crawl_and_gather(cookies=ck,slug="c",output_dir=tempfile.mkdtemp(),tmp_dir=os.path.join(f,"x")))
+show("output dir cannot be created",lambda: download_engine.download_course(cookies=ck,course_slug="c",output_dir=os.path.join(f,"x"),selected_types=[]))
+print("  PermissionError maps to:", type(engine.map_engine_error(PermissionError(errno.EACCES,"x"))).__name__)
+
+print("## F05")
+early=io.StringIO(); h=logging.StreamHandler(early); root_=logging.getLogger(); root_.addHandler(h)
+logging_setup.setup_logging(tempfile.mkdtemp())
+logging.getLogger("t").warning("CAUTH=%s","FAKESECRET")
+print("  earlier console handler saw secret:", "FAKESECRET" in early.getvalue())
+for label,s in (("escaped JSON",r'{\"CAUTH\": \"FAKESECRET\"}'),("relative URL",'Max retries exceeded with url: /v.mp4?Signature=FAKESECRET&Key-Pair-Id=K'),
+    ("header dict","{'Cookie': 'other=FAKESECRET'}"),("Cookie repr","Cookie(name='x', value='FAKESECRET')"),("JSON-escaped URL",r'https:\/\/h.test\/v?Signature=FAKESECRET'),("escaped quote","'value': 'ab\\'FAKESECRET'")):
+    print(f"  redact() leaks for {label}:", "FAKESECRET" in logging_setup.redact(s))

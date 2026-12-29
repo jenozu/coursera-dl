@@ -19,10 +19,10 @@ Never update it per task.
 ---
 
 ## Now (overwrite each time, max 6 lines)
-- Phase 2 (M2, tasks 7-13) complete 2026-12-29 on branch phase-2; PR to rebuild/fastapi waits for owner merge.
-- Next after merge: phase 3 (Download engine), task 14 first. `/run-phase 3` from a branch off rebuild/fastapi.
-- In progress: none. Manual checks waiting: 4 M1 + 2 M2 eyes-on (NOT performed), manual-checks.md.
-- Report: docs/reports/M2_IMPLEMENTATION.md.
+- M2 on `phase-2`, PR #5, NOT merged. M2-R1 corrections done (code 5fe6ef3); independent verification next.
+- Do not start M3 or run merge_gate: the owner approves and merges.
+- Owner decision open: engine drops expires=0 cookies (docs/reports/M2_R1_CORRECTIONS.md, 5.1).
+- Manual checks NOT YET PERFORMED: 4 M1 + 2 M2 (.taskmaster/docs/manual-checks.md).
 
 ## Facts (stable, max 15 lines)
 - Dev machine: Windows 11, PowerShell + Git Bash, Python 3.12 venv at .venv (fine since M2 removed coursera-dl).

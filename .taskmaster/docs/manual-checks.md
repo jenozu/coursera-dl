@@ -49,5 +49,6 @@ Expected: your enrolled courses appear in the course list. If the list is empty 
 ### M2 - One small legacy download on Windows (2026-12-29)
 Tasks 7, 11, 12 changed crawl, cookie-file location and file naming. Status: NOT YET PERFORMED.
 1. Download one small content type (e.g. PDFs) for one course you are enrolled in.
-Expected: the summary shows counts; files land under the course folder with readable names; `data\tmp` is
-empty afterwards (no `coursera_*.cookies.txt` left).
+Expected: the summary shows counts; files land under the course folder with readable names; afterwards
+`%LOCALAPPDATA%\coursera-downloader\tmp` (moved there by M2-R1) holds no `coursera_*` files.
+Connect from the browser: manual CAUTH downloads have a known open bug (M2_R1_CORRECTIONS.md, 5.1).

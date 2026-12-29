@@ -3,7 +3,7 @@
 Generated from `.taskmaster/tasks/tasks.json` (the source of truth). Never edit by hand; regenerate with
 `python .taskmaster/render_tasks_md.py`.
 
-**Progress: 13/39 tasks done.**
+**Progress: 13/40 tasks done.**
 
 ## Phase 0 - Prep
 
@@ -52,6 +52,9 @@ Generated from `.taskmaster/tasks/tasks.json` (the source of truth). Never edit 
 - [x] **13. Phase 2 gate: ruff and pytest pass** _(after 7, 8, 9, 10, 11, 12)_\
   Free script gate before the phase PR.\
   _Test:_ python .taskmaster/run_checks.py run --only <id>
+- [>] **40. M2-R1: bounded security and reliability corrections (PR #5)** _(after 13)_\
+  Findings F01-F05 from docs/reports/M2_R1_ASSIGNMENT.md\
+  _Test:_ pytest and ruff pass; independent verification of M2-R1 passes
 
 ## Phase 3 - Download engine
 

@@ -1,0 +1,28 @@
+## F01
+  domain '.evilcoursera.org' written to cookie file: True
+  domain 'coursera.org.attacker.test' written to cookie file: True
+  domain 'attacker.test/coursera.org' written to cookie file: True
+  newline in value yields lines: 2
+  secure .coursera.org cookie received by another host over http after redirect: CAUTH=FAKE
+  (adjacent) cookies MozillaCookieJar loads for expires=0: 0
+  rookiepy filter ['coursera.org'] returns: ['.coursera.org', '.evilcoursera.org', '.coursera.org.attacker.test']
+## F02
+  long parent: limit 240, got 265, 265
+  collision suffix: limit 56, got 56, 60
+  reserved 'CONIN$' -> 'CONIN$'
+  reserved 'COM¹.txt' -> 'COM¹.txt'
+  emoji UTF-16 units vs limit: 131 76
+## F03
+  active file survives another instance's sweep: False
+## F04
+  cookie dir cannot be created: NotADirectoryError
+  output dir cannot be created: NotADirectoryError
+  PermissionError maps to: EngineError
+## F05
+  earlier console handler saw secret: True
+  redact() leaks for escaped JSON: True
+  redact() leaks for relative URL: True
+  redact() leaks for header dict: True
+  redact() leaks for Cookie repr: True
+  redact() leaks for JSON-escaped URL: True
+  redact() leaks for escaped quote: True
