@@ -207,7 +207,7 @@
       {
         "title": "Phase 2 gate: ruff and pytest pass",
         "description": "Free script gate before the phase PR.",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           7,
@@ -217,7 +217,7 @@
           11,
           12
         ],
-        "details": "",
+        "details": "[2026-12-29T15:45:38-05:00] script check FAILED: `.venv/Scripts/python.exe -m ruff check .` exit 1 (expected 0); details in .claude/tmp/checks/13.log\n\n[2026-12-29T15:45:52-05:00] script check passed: 2 command(s), 9.9s, no model used",
         "testStrategy": "python .taskmaster/run_checks.py run --only <id>",
         "complexity": 3,
         "runner": "script",
@@ -839,7 +839,7 @@
         }
       ],
       "created": "2026-11-16",
-      "updated": "2026-12-29T15:45:29-05:00",
+      "updated": "2026-12-29T15:45:52-05:00",
       "goal": "Reliable local download manager (FastAPI + plain HTML/JS, Windows, 127.0.0.1 only) for Coursera material the user's own account is enrolled in.",
       "non_goals": [
         "No bypassing Coursera auth, enrollment, paywalls or DRM",

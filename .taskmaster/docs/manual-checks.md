@@ -37,3 +37,17 @@ README requires Python 3.11 for legacy coursera-dl; memory.md records the dev ve
 1. `.\.venv\Scripts\python.exe --version`; then start the legacy app.
 Expected: record the version. On 3.12, expect the "Missing dependency" screen; that is a known limitation
 until task 8 removes coursera-dl, not an M1 failure. Note the result here.
+
+### M2 - Legacy app course listing via the memberships endpoint (2026-12-29)
+Task 8 replaced coursera-dl with one call to api.coursera.org/api/memberships.v1. Tested only against the
+local fake server and mocks; the real reply shape is unverified. Status: NOT YET PERFORMED.
+1. On Windows, `.\scripts\setup.ps1` in the existing venv (it no longer installs coursera-dl), then `.\scripts\run.ps1`.
+2. Connect from your browser (or manual CAUTH) with your own account.
+Expected: your enrolled courses appear in the course list. If the list is empty or an error mentions
+"unexpected shape", send back the error text only (never the CAUTH value).
+
+### M2 - One small legacy download on Windows (2026-12-29)
+Tasks 7, 11, 12 changed crawl, cookie-file location and file naming. Status: NOT YET PERFORMED.
+1. Download one small content type (e.g. PDFs) for one course you are enrolled in.
+Expected: the summary shows counts; files land under the course folder with readable names; `data\tmp` is
+empty afterwards (no `coursera_*.cookies.txt` left).

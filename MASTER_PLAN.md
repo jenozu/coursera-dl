@@ -12,7 +12,9 @@ feature is verified in the app the user runs.
 - [x] M0 Prep — merged to `rebuild/fastapi` via PR #1 (2026-11-16)
 - [x] M1 Critical fixes (roadmap 1.1–1.6, tasks 2–6) — merged via PR #3 (2026-12-29, `5d78d7e`); CI green.
   Four eyes-on checks deferred, not yet performed: `.taskmaster/docs/manual-checks.md`.
-- [ ] M2 Backend core · [ ] M3 Download engine · [ ] M4 Auth hardening · [ ] M5 API · [ ] M6 Web UI
+- [x] M2 Backend core (roadmap 2.1–2.4, 3.3, 4.2; tasks 7–13) — on `phase-2`, PR to `rebuild/fastapi` awaiting owner
+  merge (2026-12-29). Two eyes-on checks deferred, not yet performed: `.taskmaster/docs/manual-checks.md`.
+- [ ] M3 Download engine · [ ] M4 Auth hardening · [ ] M5 API · [ ] M6 Web UI
 - [ ] M7 Cutover and docs · [ ] M8 Live verification and release
 
 M1 changed the legacy app's download path (own download loop with per-item outcomes, slug and path checks,
@@ -66,7 +68,7 @@ localhost-only Streamlit); none of the unticked feature boxes below became verif
 - [ ] Add destination-folder configuration
 - [ ] Preserve course/module folder structure
 - [ ] Skip existing files safely
-- [ ] Sanitize filenames
+- [x] Sanitize filenames (M2 task 12: Windows-safe segments, length caps, de-duplication; unit-tested, not yet eyes-on)
 - [ ] Cache syllabus/course metadata where useful
 - [ ] Resume interrupted course downloads
 - [x] Replace the legacy `coursera-dl 0.11.5` crawl/download path with `dl_coursera 1.0.1` adapter
