@@ -29,6 +29,19 @@ https://github.com/jenozu/coursera-dl/actions/runs/52625520569: success. Each of
 
 Skip count is unchanged. No existing test was edited, removed or disabled.
 
+## After the dependency upgrades, commit `aace0b6`
+
+| Check | Result |
+|---|---|
+| Fresh venvs, CI's install commands, Linux 3.11 and 3.12 | setuptools 84.2.1, pytest 9.2.0, ruff clean, `pip check` clean |
+| `pytest -q` locally | 223 passed, 32 skipped (four tests added in `test_m2_r3.py`; one is Windows-only) |
+| Gate 13, `check_engine.py` | PASS; signatures unchanged |
+| `pip-audit` (environment and `-r requirements.txt`) | pillow only |
+| CI run 52630380882 | four jobs green; Ubuntu 223/32, Windows 224/31; audit: pillow only (`ci-after-upgrades-aace0b6.txt`) |
+
+The first push of the added tests (`2d67248`, runs 52629811557 and 52629804912) failed CI on a line-length lint
+error in the new file; `aace0b6` fixes it. The sections above describe the earlier commit `5194c7a`.
+
 ## Independent verification
 
 1. Check out `phase-2`; `pip install -r requirements-dev.txt`; `ruff check .`; `pytest -q -rs`.

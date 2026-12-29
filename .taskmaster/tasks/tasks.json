@@ -217,7 +217,7 @@
           11,
           12
         ],
-        "details": "[2026-12-29T15:45:38-05:00] script check FAILED: `.venv/Scripts/python.exe -m ruff check .` exit 1 (expected 0); details in .claude/tmp/checks/13.log\n\n[2026-12-29T15:45:52-05:00] script check passed: 2 command(s), 9.9s, no model used\n\n[2026-12-29T16:56:15-05:00] script check passed: 2 command(s), 10.9s, no model used\n\n[2026-12-29T17:14:55-05:00] script check passed: 2 command(s), 10.3s, no model used",
+        "details": "[2026-12-29T15:45:38-05:00] script check FAILED: `.venv/Scripts/python.exe -m ruff check .` exit 1 (expected 0); details in .claude/tmp/checks/13.log\n\n[2026-12-29T15:45:52-05:00] script check passed: 2 command(s), 9.9s, no model used\n\n[2026-12-29T16:56:15-05:00] script check passed: 2 command(s), 10.9s, no model used\n\n[2026-12-29T17:14:55-05:00] script check passed: 2 command(s), 10.3s, no model used\n\n[2026-12-29T17:50:37-05:00] script check passed: 2 command(s), 11.6s, no model used",
         "testStrategy": "python .taskmaster/run_checks.py run --only <id>",
         "complexity": 3,
         "runner": "script",
@@ -820,7 +820,7 @@
         "dependencies": [
           13
         ],
-        "details": "[2026-12-29T17:13:59-05:00] plan: security.py, engine.py, tmpstore.py; tests/unit/test_m2_r2.py; verify against dl_coursera loader; advisories documented, no major upgrades without owner approval\n\n[2026-12-29T17:19:09-05:00] R2-01, R2-02 fixed (code 5194c7a), R2-03 documented; gate 13 PASS; CI green. Open until independent verification.",
+        "details": "[2026-12-29T17:13:59-05:00] plan: security.py, engine.py, tmpstore.py; tests/unit/test_m2_r2.py; verify against dl_coursera loader; advisories documented, no major upgrades without owner approval\n\n[2026-12-29T17:19:09-05:00] R2-01, R2-02 fixed (code 5194c7a), R2-03 documented; gate 13 PASS; CI green. Open until independent verification.\n\n[2026-12-29T17:50:56-05:00] Owner approved pytest>=9.0.3 and setuptools>=84.1.0; applied (aace0b6). CI green 4/4, audit pillow only. Gate 13 PASS. Windows 3.11.9 inherits ACL from a permissive LOCALAPPDATA: assessed non-blocking. Awaiting verification.",
         "testStrategy": "pytest and ruff pass; independent verification passes",
         "complexity": 5,
         "review": true,
@@ -871,7 +871,7 @@
         }
       ],
       "created": "2026-11-16",
-      "updated": "2026-12-29T17:19:09-05:00",
+      "updated": "2026-12-29T17:50:56-05:00",
       "goal": "Reliable local download manager (FastAPI + plain HTML/JS, Windows, 127.0.0.1 only) for Coursera material the user's own account is enrolled in.",
       "non_goals": [
         "No bypassing Coursera auth, enrollment, paywalls or DRM",

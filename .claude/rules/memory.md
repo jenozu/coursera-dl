@@ -21,7 +21,7 @@ Never update it per task.
 ## Now (overwrite each time, max 6 lines)
 - M2 on `phase-2`, PR #5, NOT merged. M2-R2 done (code 5194c7a); independent verification next.
 - Do not start M3 or run merge_gate: the owner approves and merges.
-- Owner decisions open: pytest>=9.0.3 pin, setuptools upgrade in CI (docs/reports/M2_R2_CORRECTIONS.md).
+- pytest 9 + setuptools upgrades done (aace0b6); only Pillow advisory left: reassess before M3 closes.
 - Manual checks NOT YET PERFORMED: 4 M1 + 2 M2 (.taskmaster/docs/manual-checks.md).
 
 ## Facts (stable, max 15 lines)
