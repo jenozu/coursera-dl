@@ -1,4 +1,4 @@
-"""M2-R2 follow-up: what the synthetic expiry touches, and Windows folder ACLs. Synthetic data only."""
+"""M2-R2 follow-up: synthetic expiry scope and Windows folder ACLs. Synthetic data only."""
 
 import os
 import subprocess
