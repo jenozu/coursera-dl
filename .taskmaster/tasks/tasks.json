@@ -128,12 +128,12 @@
       {
         "title": "Remove legacy coursera-dl; list courses via memberships endpoint (roadmap 2.2, M-1)",
         "description": "One requests call with timeouts, status handling and JSON-shape checks; delete coursera-dl from setup, README and requirements.",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           7
         ],
-        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. Files: services/course_service.py, auth_service.py, requirements.txt, scripts/setup.ps1. Dependency change is a removal; say why in the commit.",
+        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. Files: services/course_service.py, auth_service.py, requirements.txt, scripts/setup.ps1. Dependency change is a removal; say why in the commit.\n\n[2026-12-29T15:42:15-05:00] built: services/auth_service.fetch_course_slugs = one requests.get to memberships.v1 with (10,30) timeout; 401/403->AuthExpired, 429->RateLimited, other non-200/connection->NetworkError, empty/malformed/missing-key/wrong-shape->BadResponse. Legacy auth.py rewritten on top of it (no coursera-dl). Removed coursera-dl from setup.ps1/README; dropped beautifulsoup4 (still pulled by dl-coursera), six, urllib3, pyasn1, keyring, configargparse, attrs from requirements.txt. check_session tests stay skipped (roadmap 3.1, task 21).\ntests: test_auth_service 16 passed 4 skipped; fresh venvs from requirements.txt alone import the app on Py3.11.18 and 3.12.3 with no coursera module; Streamlit AppTest reaches the logged-out screen on both, no exception. Linux only; Windows not run. Memberships endpoint shape is unverified against live Coursera (M8).",
         "testStrategy": ".venv/Scripts/python.exe -m pytest -q tests/unit/test_auth_service.py",
         "complexity": 5,
         "review": true,
@@ -839,7 +839,7 @@
         }
       ],
       "created": "2026-11-16",
-      "updated": "2026-12-29T15:40:30-05:00",
+      "updated": "2026-12-29T15:42:15-05:00",
       "goal": "Reliable local download manager (FastAPI + plain HTML/JS, Windows, 127.0.0.1 only) for Coursera material the user's own account is enrolled in.",
       "non_goals": [
         "No bypassing Coursera auth, enrollment, paywalls or DRM",

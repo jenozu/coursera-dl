@@ -3,7 +3,7 @@
 Generated from `.taskmaster/tasks/tasks.json` (the source of truth). Never edit by hand; regenerate with
 `python .taskmaster/render_tasks_md.py`.
 
-**Progress: 7/39 tasks done.**
+**Progress: 8/39 tasks done.**
 
 ## Phase 0 - Prep
 
@@ -34,7 +34,7 @@ Generated from `.taskmaster/tasks/tasks.json` (the source of truth). Never edit 
 - [x] **7. Engine adapter, services layer and typed errors (roadmap 2.1)** _(after 6)_\
   Move crawl/gather into engine.py, services/ with no Streamlit/FastAPI imports, errors.py hierarchy (AuthExpired, CourseNotFound, NetworkError, DiskError, RateLimited).\
   _Test:_ .venv/Scripts/python.exe -m pytest -q tests/unit/test_engine_new.py tests/unit/test_errors.py
-- [ ] **8. Remove legacy coursera-dl; list courses via memberships endpoint (roadmap 2.2, M-1)** _(after 7)_\
+- [x] **8. Remove legacy coursera-dl; list courses via memberships endpoint (roadmap 2.2, M-1)** _(after 7)_\
   One requests call with timeouts, status handling and JSON-shape checks; delete coursera-dl from setup, README and requirements.\
   _Test:_ .venv/Scripts/python.exe -m pytest -q tests/unit/test_auth_service.py
 - [ ] **9. Logging with secret redaction (roadmap 2.3)** _(after 7)_\

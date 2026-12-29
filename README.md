@@ -24,7 +24,7 @@ Known issues (fixed in milestone M1): repeat downloads of the same course can ig
 ## Requirements
 
 - Windows 10/11
-- **Python 3.11** (the legacy `coursera-dl` package used for course listing does not import on Python 3.12+; it is removed in milestone M2)
+- Python 3.11 or 3.12
 - Git
 
 ## Setup
@@ -32,12 +32,12 @@ Known issues (fixed in milestone M1): repeat downloads of the same course can ig
 ```powershell
 git clone https://github.com/jenozu/coursera-dl.git
 cd coursera-dl
-py -3.11 -m venv .venv
+py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 .\scripts\setup.ps1
 ```
 
-`setup.ps1` installs `requirements-dev.txt` and then the legacy `coursera-dl==0.11.5` with `--no-deps` (its `attrs` pin conflicts with Streamlit). A plain `pip install -r requirements.txt` is not enough for the current app; if a dependency is missing the app says so on startup.
+`setup.ps1` installs `requirements-dev.txt` (app dependencies plus test tools). `pip install -r requirements.txt` alone is enough to run the app; if a dependency is missing the app says so on startup.
 
 Optional: `Copy-Item .env.example .env` and set `COURSERA_DOWNLOAD_DIR` (default `downloads`).
 
@@ -67,7 +67,7 @@ Tests never contact Coursera; they use a local fake server (`tests/fake_coursera
 app.py                        Streamlit app (current, removed in M7)
 run.py, scripts/run.ps1       launcher for the new app (from M5)
 coursera_app/
-  auth.py                     session + course listing (legacy coursera-dl)
+  auth.py                     legacy app's connect + course listing (memberships endpoint)
   browser_auth.py             browser cookie reading (rookiepy)
   config.py                   download-folder setting
   download_engine.py          dl_coursera adapter used by app.py

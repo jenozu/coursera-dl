@@ -20,8 +20,8 @@ try:
     )
 except ImportError as exc:  # startup self-check (roadmap 1.4)
     st.error(
-        f"Missing dependency: {exc}. Use Python 3.11 and run "
-        "`.\\scripts\\setup.ps1`, which installs the legacy `coursera-dl` package."
+        f"Missing dependency: {exc}. Run `.\\scripts\\setup.ps1` "
+        "(Python 3.11 or 3.12) to install requirements-dev.txt."
     )
     st.stop()
 
