@@ -51,4 +51,4 @@ Tasks 7, 11, 12 changed crawl, cookie-file location and file naming. Status: NOT
 1. Download one small content type (e.g. PDFs) for one course you are enrolled in.
 Expected: the summary shows counts; files land under the course folder with readable names; afterwards
 `%LOCALAPPDATA%\coursera-downloader\tmp` (moved there by M2-R1) holds no `coursera_*` files.
-Connect from the browser: manual CAUTH downloads have a known open bug (M2_R1_CORRECTIONS.md, 5.1).
+Try it once from the browser and, if convenient, once with manual CAUTH (fixed in M2-R2, untested live).

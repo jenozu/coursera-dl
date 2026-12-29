@@ -3,7 +3,7 @@
 Generated from `.taskmaster/tasks/tasks.json` (the source of truth). Never edit by hand; regenerate with
 `python .taskmaster/render_tasks_md.py`.
 
-**Progress: 13/40 tasks done.**
+**Progress: 13/41 tasks done.**
 
 ## Phase 0 - Prep
 
@@ -55,6 +55,9 @@ Generated from `.taskmaster/tasks/tasks.json` (the source of truth). Never edit 
 - [>] **40. M2-R1: bounded security and reliability corrections (PR #5)** _(after 13)_\
   Findings F01-F05 from docs/reports/M2_R1_ASSIGNMENT.md\
   _Test:_ pytest and ruff pass; independent verification of M2-R1 passes
+- [>] **41. M2-R2: residual corrections (cookie expiry, Windows temp fallback, advisories)** _(after 13)_\
+  Findings R2-01..R2-03 on top of M2-R1 (task 40)\
+  _Test:_ pytest and ruff pass; independent verification passes
 
 ## Phase 3 - Download engine
 
