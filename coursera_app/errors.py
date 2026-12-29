@@ -69,6 +69,18 @@ class EngineError(AppError):
     hint = "The course could not be read. See the log for details."
 
 
+class StorageError(AppError):
+    code = "storage_error"
+    status = 500
+    hint = "Check folder permissions or choose another download folder."
+
+
+class PathTooLong(AppError):
+    code = "path_too_long"
+    status = 422
+    hint = "Choose a download folder with a shorter path."
+
+
 class SettingsError(AppError):
     code = "invalid_settings"
     status = 422
