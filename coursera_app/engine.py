@@ -7,10 +7,12 @@ failed-list file that overrides the selection (audit C-1).
 
 from __future__ import annotations
 
+import contextlib
 import errno
 import inspect
 import os
 import socket
+import time
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -113,6 +115,11 @@ def map_engine_error(exc: BaseException) -> AppError:
     return EngineError(f"The download engine failed ({type(exc).__name__}).")
 
 
+# The engine's loader (MozillaCookieJar.load with defaults) drops an expiry of 0 as expired and
+# a blank one as discardable, so a session cookie is given this long in the temporary file only.
+_SESSION_COOKIE_SECONDS = 24 * 60 * 60
+
+
 def _netscape_line(cookie: dict) -> str | None:
     c = clean_cookie(cookie)
     if c is None:
@@ -123,14 +130,14 @@ def _netscape_line(cookie: dict) -> str | None:
             "TRUE" if c["domain"].startswith(".") else "FALSE",
             c["path"],
             "TRUE" if c["secure"] else "FALSE",
-            str(c["expires"]),
+            str(c["expires"] or int(time.time()) + _SESSION_COOKIE_SECONDS),
             c["name"],
             c["value"],
         ]
     )
 
 
-COOKIE_TMP_DIR = tmpstore.default_dir()
+COOKIE_TMP_DIR: str | None = None  # None: tmpstore.default_dir(), resolved at each use
 
 
 def write_cookie_file(cookies: Iterable[dict], tmp_dir: str | None = None) -> str:
@@ -144,7 +151,7 @@ def write_cookie_file(cookies: Iterable[dict], tmp_dir: str | None = None) -> st
     if not lines:
         raise AuthExpired("No Coursera cookies are available. Connect first.")
     text = "# Netscape HTTP Cookie File\n" + "\n".join(lines) + "\n"
-    return tmpstore.create(text, tmp_dir or COOKIE_TMP_DIR)
+    return tmpstore.create(text, tmp_dir or COOKIE_TMP_DIR or tmpstore.default_dir())
 
 
 def remove_cookie_file(path: str) -> None:
@@ -153,7 +160,12 @@ def remove_cookie_file(path: str) -> None:
 
 def sweep_cookie_files(tmp_dir: str | None = None) -> int:
     """Delete stale cookie files (never another running instance's). Returns how many."""
-    dirs = [tmp_dir] if tmp_dir else {COOKIE_TMP_DIR, tmpstore.LEGACY_DIR}
+    if tmp_dir:
+        dirs = {tmp_dir}
+    else:
+        dirs = {tmpstore.LEGACY_DIR}  # only ever deleted from; older versions wrote here
+        with contextlib.suppress(StorageError):  # no private folder: nothing of ours is there
+            dirs.add(COOKIE_TMP_DIR or tmpstore.default_dir())
     return sum(tmpstore.sweep(d) for d in dirs)
 
 

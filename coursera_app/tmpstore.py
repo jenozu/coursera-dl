@@ -12,6 +12,7 @@ import logging
 import os
 import tempfile
 import time
+from collections.abc import Mapping
 
 from coursera_app.errors import StorageError
 
@@ -25,12 +26,28 @@ _ORPHAN_LOCK_AGE = 3600  # seconds; a younger lock may belong to a file being cr
 _held: dict[str, int] = {}  # cookie path -> lock descriptor
 
 
-def default_dir() -> str:
-    """Per-user LOCALAPPDATA on Windows (private ACL by default), else ``data/tmp``."""
-    base = os.environ.get("LOCALAPPDATA")
-    if os.name == "nt" and base:
-        return os.path.join(base, "coursera-downloader", "tmp")
-    return os.path.join("data", "tmp")
+def default_dir(os_name: str | None = None, env: Mapping[str, str] | None = None) -> str:
+    """``data/tmp`` on POSIX; on Windows a folder under LOCALAPPDATA, or StorageError.
+
+    Windows has no fallback: ``data/tmp`` inherits whatever permissions the app folder has,
+    which this app does not verify. LOCALAPPDATA must be an existing, absolute, non-UNC folder.
+    """
+    os_name = os_name or os.name
+    env = os.environ if env is None else env
+    if os_name != "nt":
+        return os.path.join("data", "tmp")
+    base = env.get("LOCALAPPDATA") or ""
+    if (
+        not os.path.isabs(base)
+        or base.startswith(("\\\\", "//"))
+        or (os.name == "nt" and not os.path.splitdrive(base)[0])
+        or not os.path.isdir(base)
+    ):
+        raise StorageError(
+            "No private folder is available for the temporary sign-in file.",
+            hint="Set LOCALAPPDATA to your Windows profile's local AppData folder, then restart.",
+        )
+    return os.path.join(base, "coursera-downloader", "tmp")
 
 
 def _try_lock(fd: int) -> bool:

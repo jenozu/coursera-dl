@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import math
 import os
 import re
+import time
 import unicodedata
 from pathlib import Path
 
@@ -50,6 +52,25 @@ def is_allowed_domain(domain: str) -> bool:
     return host == COOKIE_DOMAIN or host.endswith("." + COOKIE_DOMAIN)
 
 
+def _expiry(raw: object) -> int | None:
+    """Unix seconds; 0 for a session cookie; None if the cookie is expired or unreadable."""
+    if raw is None or raw == "":
+        return 0
+    try:
+        value = float(raw)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    if not math.isfinite(value):
+        return None
+    if value == 0:
+        return 0
+    if value > 1e11:  # milliseconds (Firefox 142+); as seconds this would be past year 5000
+        value /= 1000
+    if value <= time.time():
+        return None
+    return int(value)
+
+
 def clean_cookie(cookie: dict) -> dict | None:
     """Return the validated, scoped form of a cookie, or None if it must not be used.
 
@@ -66,10 +87,9 @@ def clean_cookie(cookie: dict) -> dict | None:
         and is_allowed_domain(domain)
     ):
         return None
-    try:
-        expires = int(float(cookie.get("expires") or 0))
-    except (TypeError, ValueError, OverflowError):
-        expires = 0
+    expires = _expiry(cookie.get("expires"))
+    if expires is None:
+        return None
     return {
         "name": name,
         "value": value,
@@ -86,7 +106,12 @@ def cookie_jar(cookies) -> requests.cookies.RequestsCookieJar:
     for c in filter(None, map(clean_cookie, cookies)):
         jar.set_cookie(
             requests.cookies.create_cookie(
-                c["name"], c["value"], domain=c["domain"], path=c["path"], secure=c["secure"]
+                c["name"],
+                c["value"],
+                domain=c["domain"],
+                path=c["path"],
+                secure=c["secure"],
+                expires=c["expires"] or None,
             )
         )
     return jar
