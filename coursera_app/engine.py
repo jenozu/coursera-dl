@@ -117,16 +117,49 @@ def _netscape_line(cookie: dict) -> str | None:
     )
 
 
+COOKIE_TMP_DIR = os.path.join("data", "tmp")
+_COOKIE_PREFIX = "coursera_"
+_COOKIE_SUFFIX = ".cookies.txt"
+
+
 def write_cookie_file(cookies: Iterable[dict], tmp_dir: str | None = None) -> str:
+    """Write the engine's Netscape cookie file under data/tmp with mode 0600 (roadmap 3.3).
+
+    All coursera.org cookies are kept: the full browser set was added on purpose
+    (commit 4207d8d). Trying CAUTH only needs a live check (M8), see the M2 report.
+    """
     lines = [line for c in cookies if (line := _netscape_line(c))]
     if not lines:
         raise AuthExpired("No Coursera cookies are available. Connect first.")
-    if tmp_dir:
-        os.makedirs(tmp_dir, exist_ok=True)
-    fd, path = tempfile.mkstemp(prefix="coursera_", suffix=".cookies.txt", dir=tmp_dir)
-    with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write("# Netscape HTTP Cookie File\n" + "\n".join(lines) + "\n")
+    tmp_dir = tmp_dir or COOKIE_TMP_DIR
+    os.makedirs(tmp_dir, exist_ok=True)
+    fd, path = tempfile.mkstemp(prefix=_COOKIE_PREFIX, suffix=_COOKIE_SUFFIX, dir=tmp_dir)
+    try:
+        os.chmod(path, 0o600)  # mkstemp already uses 0600 on POSIX; Windows ignores it
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write("# Netscape HTTP Cookie File\n" + "\n".join(lines) + "\n")
+    except BaseException:
+        os.remove(path)
+        raise
     return path
+
+
+def sweep_cookie_files(tmp_dir: str | None = None) -> int:
+    """Delete cookie files left by a crash. Call once at startup. Returns how many were removed."""
+    tmp_dir = tmp_dir or COOKIE_TMP_DIR
+    removed = 0
+    try:
+        names = os.listdir(tmp_dir)
+    except OSError:
+        return 0
+    for name in names:
+        if name.startswith(_COOKIE_PREFIX) and name.endswith(_COOKIE_SUFFIX):
+            try:
+                os.remove(os.path.join(tmp_dir, name))
+                removed += 1
+            except OSError:
+                pass
+    return removed
 
 
 def _call_crawl(cookie_file: str, slug: str, output_dir: str):

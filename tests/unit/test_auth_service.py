@@ -105,3 +105,44 @@ def test_no_legacy_coursera_import_anywhere():
     for f in [*root.joinpath("coursera_app").rglob("*.py"), root / "app.py"]:
         text = f.read_text(encoding="utf-8")
         assert "import coursera\n" not in text and "from coursera." not in text, f
+
+
+# roadmap 3.3: cookies in memory only
+def test_session_store_keeps_cookies_out_of_repr_and_disconnect_clears():
+    from coursera_app.services.auth_service import SessionStore
+
+    store = SessionStore()
+    store.connect_manual("  fake-token  ")
+    assert store.connected() and store.cookies()[0]["value"] == "fake-token"
+    assert "fake-token" not in repr(store)
+    store.cookies()[0]["value"] = "tampered"
+    assert store.cookies()[0]["value"] == "fake-token"
+    store.disconnect()
+    assert not store.connected() and store.cookies() == []
+
+
+def test_session_store_rejects_empty_cauth():
+    from coursera_app.services.auth_service import SessionStore
+
+    with pytest.raises(AuthExpired):
+        SessionStore().connect_manual("  ")
+
+
+def test_session_store_browser_without_cauth_is_rejected(monkeypatch):
+    from coursera_app import browser_auth
+    from coursera_app.services.auth_service import SessionStore
+
+    monkeypatch.setattr(
+        browser_auth, "read_coursera_cookies_from_browser", lambda b: [{"name": "x", "value": "1"}]
+    )
+    with pytest.raises(AuthExpired):
+        SessionStore().connect_from_browser("firefox")
+
+
+def test_list_courses_uses_store_cookies(fake_coursera):
+    from coursera_app.services.auth_service import SessionStore, list_courses
+
+    store = SessionStore()
+    store.connect_manual("fake-token")
+    slugs = list_courses(store, url=f"{fake_coursera.base_url}/memberships")
+    assert slugs == ["sample-course-one", "sample-course-two"]

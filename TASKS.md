@@ -3,7 +3,7 @@
 Generated from `.taskmaster/tasks/tasks.json` (the source of truth). Never edit by hand; regenerate with
 `python .taskmaster/render_tasks_md.py`.
 
-**Progress: 10/39 tasks done.**
+**Progress: 11/39 tasks done.**
 
 ## Phase 0 - Prep
 
@@ -43,7 +43,7 @@ Generated from `.taskmaster/tasks/tasks.json` (the source of truth). Never edit 
 - [x] **10. Settings module (roadmap 2.4)** _(after 7)_\
   JSON settings data/settings.json (download dir, default types), COURSERA_DOWNLOAD_DIR override, validate directory is writable.\
   _Test:_ .venv/Scripts/python.exe -m pytest -q tests/unit/test_settings.py
-- [ ] **11. Minimize and protect cookies (roadmap 3.3)** _(after 7)_\
+- [x] **11. Minimize and protect cookies (roadmap 3.3)** _(after 7)_\
   Cookies in memory only, CAUTH-only first; temp cookie file under data/tmp with 0600, removed after success, error and cancel, swept at startup.\
   _Test:_ .venv/Scripts/python.exe -m pytest -q tests/unit/test_auth_service.py tests/unit/test_security.py
 - [ ] **12. Safe Windows-safe file naming (roadmap 4.2)** _(after 7)_\

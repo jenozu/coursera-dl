@@ -1,4 +1,5 @@
 import ast
+import os
 from pathlib import Path
 
 import pytest
@@ -48,9 +49,54 @@ def test_selecting_only_video_writes_no_reading_html():
     """Or the behavior is explicitly documented and surfaced in the UI (audit M-7)."""
 
 
-@pytest.mark.skip(reason="roadmap 3.3 (task 11)")
-def test_cookie_file_removed_on_success_error_and_cancel():
+class _Cancelled(BaseException):
+    """Stands in for a job cancel that unwinds the crawl (real cancel arrives with task 16)."""
+
+
+@pytest.mark.parametrize("outcome", ["success", "error", "cancel"])
+def test_cookie_file_removed_on_success_error_and_cancel(monkeypatch, tmp_path, cookies, outcome):
     """The temp cookie file never survives a job."""
+    tmp_dir = tmp_path / "data" / "tmp"
+    seen = {}
+
+    def crawl(cookie_file, slug, outdir):
+        seen["file"] = cookie_file
+        seen["mode"] = os.stat(cookie_file).st_mode & 0o777
+        seen["inside"] = os.path.dirname(cookie_file) == str(tmp_dir)
+        if outcome == "error":
+            raise requests.ConnectionError()
+        if outcome == "cancel":
+            raise _Cancelled()
+        return {"slug": slug}
+
+    _patch_engine(monkeypatch, crawl)
+    expected = {"success": None, "error": NetworkError, "cancel": _Cancelled}[outcome]
+    if expected:
+        with pytest.raises(expected):
+            engine.crawl_and_gather(cookies=cookies, slug="c", output_dir=str(tmp_path / "dl"),
+                                    tmp_dir=str(tmp_dir))
+    else:
+        engine.crawl_and_gather(cookies=cookies, slug="c", output_dir=str(tmp_path / "dl"),
+                                tmp_dir=str(tmp_dir))
+    assert seen["inside"]
+    if os.name == "posix":
+        assert seen["mode"] == 0o600
+    assert not os.path.exists(seen["file"])
+    assert list(tmp_dir.iterdir()) == []
+
+
+def test_stale_cookie_files_swept_at_startup(tmp_path):
+    tmp_dir = tmp_path / "tmp"
+    tmp_dir.mkdir()
+    (tmp_dir / "coursera_abc.cookies.txt").write_text("CAUTH")
+    (tmp_dir / "keep.txt").write_text("x")
+    assert engine.sweep_cookie_files(str(tmp_dir)) == 1
+    assert [p.name for p in tmp_dir.iterdir()] == ["keep.txt"]
+    assert engine.sweep_cookie_files(str(tmp_path / "missing")) == 0
+
+
+def test_cookie_file_default_location_is_data_tmp():
+    assert engine.COOKIE_TMP_DIR == os.path.join("data", "tmp")
 
 
 def _http_error(status):

@@ -175,12 +175,12 @@
       {
         "title": "Minimize and protect cookies (roadmap 3.3)",
         "description": "Cookies in memory only, CAUTH-only first; temp cookie file under data/tmp with 0600, removed after success, error and cancel, swept at startup.",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           7
         ],
-        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. Files: engine.py, services/auth_service.py.",
+        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. Files: engine.py, services/auth_service.py.\n\n[2026-12-29T15:44:13-05:00] built: engine.write_cookie_file -> data/tmp/coursera_*.cookies.txt, chmod 0600 (POSIX; Windows relies on per-user profile ACLs, noted in report), deleted in finally on success/error/cancel (cancel simulated by a BaseException; real cancel is task 16); engine.sweep_cookie_files called once per Streamlit process via st.cache_resource; SessionStore keeps cookies in memory (copies out, count-only repr), connect_manual/connect_from_browser/disconnect/connected/cookies; list_courses(store). status() stays for roadmap 3.5. DEVIATION: roadmap says try CAUTH-only first; kept the full coursera.org browser set because commit 4207d8d added it on purpose and CAUTH-only needs a live test (M8, task 36). Recorded in parking lot.\ntests: test_auth_service+test_security+test_engine_new 57 passed 15 skipped; AppTest logged-out screen ok on Py3.12; ruff clean.",
         "testStrategy": ".venv/Scripts/python.exe -m pytest -q tests/unit/test_auth_service.py tests/unit/test_security.py",
         "complexity": 5,
         "review": true,
@@ -839,7 +839,7 @@
         }
       ],
       "created": "2026-11-16",
-      "updated": "2026-12-29T15:43:10-05:00",
+      "updated": "2026-12-29T15:44:13-05:00",
       "goal": "Reliable local download manager (FastAPI + plain HTML/JS, Windows, 127.0.0.1 only) for Coursera material the user's own account is enrolled in.",
       "non_goals": [
         "No bypassing Coursera auth, enrollment, paywalls or DRM",
