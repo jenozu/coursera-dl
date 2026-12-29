@@ -113,12 +113,12 @@
       {
         "title": "Engine adapter, services layer and typed errors (roadmap 2.1)",
         "description": "Move crawl/gather into engine.py, services/ with no Streamlit/FastAPI imports, errors.py hierarchy (AuthExpired, CourseNotFound, NetworkError, DiskError, RateLimited).",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           6
         ],
-        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. Files: coursera_app/engine.py, errors.py, services/*.py. Reuse working crawl/cookie helpers from download_engine.py and browser_auth.py.",
+        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. Files: coursera_app/engine.py, errors.py, services/*.py. Reuse working crawl/cookie helpers from download_engine.py and browser_auth.py.\n\n[2026-12-29T15:39:10-05:00] plan (lead, in-session): engine.py gets crawl/gather + map_engine_error + classify (table only; select stays for 4.5); download_engine delegates crawl/gather to engine and raises typed AppErrors; services: download_service.summarize used by legacy summary, course_service lists courses; app.py catches AppError. Un-skip engine exception-mapping test; add no-UI-imports test.\n\n[2026-12-29T15:40:30-05:00] built: engine.py owns crawl/gather/cookie file + map_engine_error (CookiesExpired->AuthExpired, NotFound/CourseNotExist/SpecNotExist->CourseNotFound, BadResponse->BadResponse, HTTP 429->RateLimited, 401/403->AuthExpired, requests errors->NetworkError, ENOSPC->DiskError, else EngineError); download_engine delegates and raises typed errors; download_service.summarize; app.py catches AppError (also fixes InvalidSlug traceback from parking lot). classify implemented as a table but its test stays skipped for task 18; select() left for 4.5. Tests: test_engine_new+test_errors 19 passed 10 skipped; full suite 55 passed 39 skipped; ruff clean (Linux, Py3.12).",
         "testStrategy": ".venv/Scripts/python.exe -m pytest -q tests/unit/test_engine_new.py tests/unit/test_errors.py",
         "complexity": 6,
         "phase": 2,
@@ -839,7 +839,7 @@
         }
       ],
       "created": "2026-11-16",
-      "updated": "2026-12-29T14:15:09-05:00",
+      "updated": "2026-12-29T15:40:30-05:00",
       "goal": "Reliable local download manager (FastAPI + plain HTML/JS, Windows, 127.0.0.1 only) for Coursera material the user's own account is enrolled in.",
       "non_goals": [
         "No bypassing Coursera auth, enrollment, paywalls or DRM",

@@ -55,3 +55,21 @@ class InvalidSlug(AppError):
     code = "invalid_slug"
     status = 422
     hint = "Slugs contain only lowercase letters, digits and hyphens."
+
+
+class BadResponse(AppError):
+    code = "bad_response"
+    status = 502
+    hint = "Coursera sent a reply this app does not understand. Try again later."
+
+
+class EngineError(AppError):
+    code = "engine_error"
+    status = 500
+    hint = "The course could not be read. See the log for details."
+
+
+class SettingsError(AppError):
+    code = "invalid_settings"
+    status = 422
+    hint = "Choose a download folder that exists or can be created and is writable."

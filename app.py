@@ -12,6 +12,7 @@ try:
         read_coursera_cookies_from_browser,
     )
     from coursera_app.config import load_config
+    from coursera_app.errors import AppError
     from coursera_app.download_engine import (
         DownloadEngineError,
         cookies_from_cauth,
@@ -206,6 +207,9 @@ if st.button("Download", disabled=not selected_types):
         else:
             status.update(label="Download finished", state="complete", expanded=True)
             st.success(summary)
+    except AppError as exc:  # typed errors from engine.py (roadmap 2.1), incl. InvalidSlug
+        status.update(label="Download failed", state="error", expanded=True)
+        st.error(f"{exc.message} {exc.hint}".strip())
     except DownloadEngineError as exc:
         status.update(label="Download failed", state="error", expanded=True)
         st.error(

@@ -3,7 +3,7 @@
 Generated from `.taskmaster/tasks/tasks.json` (the source of truth). Never edit by hand; regenerate with
 `python .taskmaster/render_tasks_md.py`.
 
-**Progress: 6/39 tasks done.**
+**Progress: 7/39 tasks done.**
 
 ## Phase 0 - Prep
 
@@ -31,7 +31,7 @@ Generated from `.taskmaster/tasks/tasks.json` (the source of truth). Never edit 
 
 ## Phase 2 - Backend core
 
-- [ ] **7. Engine adapter, services layer and typed errors (roadmap 2.1)** _(after 6)_\
+- [x] **7. Engine adapter, services layer and typed errors (roadmap 2.1)** _(after 6)_\
   Move crawl/gather into engine.py, services/ with no Streamlit/FastAPI imports, errors.py hierarchy (AuthExpired, CourseNotFound, NetworkError, DiskError, RateLimited).\
   _Test:_ .venv/Scripts/python.exe -m pytest -q tests/unit/test_engine_new.py tests/unit/test_errors.py
 - [ ] **8. Remove legacy coursera-dl; list courses via memberships endpoint (roadmap 2.2, M-1)** _(after 7)_\

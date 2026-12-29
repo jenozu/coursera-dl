@@ -7,8 +7,35 @@ failed-list file that overrides the selection (audit C-1).
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+import errno
+import inspect
+import os
+import tempfile
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from pathlib import Path
+
+import requests
+from dl_coursera.define import (
+    BadResponseException,
+    CookiesExpiredException,
+    CourseNotExistExcepton,
+    NotFoundExcepton,
+    SpecNotExistExcepton,
+)
+from dl_coursera_run import crawl, gather_dl_tasks
+
+from coursera_app.errors import (
+    AppError,
+    AuthExpired,
+    BadResponse,
+    CourseNotFound,
+    DiskError,
+    EngineError,
+    NetworkError,
+    RateLimited,
+)
+from coursera_app.security import safe_course_dir
 
 
 @dataclass(frozen=True)
@@ -18,17 +45,129 @@ class Task:
     kind: str  # video | subtitle | pdf | reading | notebook | other
 
 
-def crawl_and_gather(
-    *, cookies: Sequence[dict], slug: str, output_dir: str, refresh: bool = False
-) -> list[Task]:
-    """Validate slug, write 0600 cookie file, crawl, gather, delete cookie file in finally."""
-    raise NotImplementedError("roadmap 2.1 / 4.4")
+# Explicit extension table (roadmap 4.5 tightens and tests it; task 18).
+KINDS = {
+    ".mp4": "video",
+    ".webm": "video",
+    ".srt": "subtitle",
+    ".vtt": "subtitle",
+    ".pdf": "pdf",
+    ".html": "reading",
+    ".htm": "reading",
+    ".ipynb": "notebook",
+}
 
 
 def classify(filename: str) -> str:
     """Map a filename to a content kind using an explicit, documented extension table."""
-    raise NotImplementedError("roadmap 4.5")
+    return KINDS.get(Path(filename).suffix.lower(), "other")
 
 
 def select(tasks: Sequence[Task], types: Sequence[str]) -> list[Task]:
     raise NotImplementedError("roadmap 4.5")
+
+
+_DISK_ERRNOS = {errno.ENOSPC, getattr(errno, "EDQUOT", errno.ENOSPC)}
+
+
+def map_engine_error(exc: BaseException) -> AppError:
+    """Translate an engine, network or disk exception into a typed AppError (roadmap 2.1)."""
+    if isinstance(exc, AppError):
+        return exc
+    if isinstance(exc, CookiesExpiredException):
+        return AuthExpired("Your Coursera session has expired.")
+    if isinstance(exc, (NotFoundExcepton, CourseNotExistExcepton, SpecNotExistExcepton)):
+        return CourseNotFound(f"Course not found: {getattr(exc, 'slug', '')}".strip())
+    if isinstance(exc, BadResponseException):
+        return BadResponse("Coursera returned an unexpected reply.")
+    if isinstance(exc, requests.HTTPError) and exc.response is not None:
+        if exc.response.status_code == 429:
+            return RateLimited("Coursera is rate limiting requests.")
+        if exc.response.status_code in (401, 403):
+            return AuthExpired("Coursera rejected the session.")
+        return NetworkError(f"Coursera returned HTTP {exc.response.status_code}.")
+    if isinstance(exc, requests.exceptions.JSONDecodeError):
+        return BadResponse("Coursera returned a reply that is not valid JSON.")
+    if isinstance(exc, requests.RequestException):
+        return NetworkError(f"Network problem while talking to Coursera ({type(exc).__name__}).")
+    if isinstance(exc, OSError) and exc.errno in _DISK_ERRNOS:
+        return DiskError("The download disk is full.")
+    return EngineError(f"The download engine failed ({type(exc).__name__}).")
+
+
+def _netscape_line(cookie: dict) -> str | None:
+    name = str(cookie.get("name") or "")
+    domain = str(cookie.get("domain") or ".coursera.org")
+    if not name or "coursera.org" not in domain:
+        return None
+    try:
+        expires = int(float(cookie.get("expires") or 0))
+    except (TypeError, ValueError):
+        expires = 0
+    return "\t".join(
+        [
+            domain,
+            "TRUE" if domain.startswith(".") else "FALSE",
+            str(cookie.get("path") or "/"),
+            "TRUE" if cookie.get("secure") else "FALSE",
+            str(expires),
+            name,
+            str(cookie.get("value") or ""),
+        ]
+    )
+
+
+def write_cookie_file(cookies: Iterable[dict], tmp_dir: str | None = None) -> str:
+    lines = [line for c in cookies if (line := _netscape_line(c))]
+    if not lines:
+        raise AuthExpired("No Coursera cookies are available. Connect first.")
+    if tmp_dir:
+        os.makedirs(tmp_dir, exist_ok=True)
+    fd, path = tempfile.mkstemp(prefix="coursera_", suffix=".cookies.txt", dir=tmp_dir)
+    with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("# Netscape HTTP Cookie File\n" + "\n".join(lines) + "\n")
+    return path
+
+
+def _call_crawl(cookie_file: str, slug: str, output_dir: str):
+    # dl_coursera 1.0.1 has crawl(cookies, slug, outdir); newer sources add a 4th flag.
+    n = len(inspect.signature(crawl).parameters)
+    if n == 3:
+        return crawl(cookie_file, slug, output_dir)
+    if n >= 4:
+        return crawl(cookie_file, slug, output_dir, False)
+    raise EngineError(f"Unsupported dl_coursera crawl() signature: {inspect.signature(crawl)}")
+
+
+def _to_task(raw: dict, output_dir: str) -> Task:
+    path = os.path.realpath(raw["filename"])
+    return Task(url=raw["url"], path=path, kind=classify(path))
+
+
+def crawl_and_gather(
+    *,
+    cookies: Sequence[dict],
+    slug: str,
+    output_dir: str,
+    refresh: bool = False,
+    tmp_dir: str | None = None,
+) -> list[Task]:
+    """Validate slug, write the cookie file, crawl, gather, delete the cookie file in finally.
+
+    ``refresh`` is accepted for the API; cache refresh is roadmap 4.4 (task 17).
+    Every failure leaves as a typed AppError.
+    """
+    course_dir = safe_course_dir(output_dir, slug)
+    cookie_file = write_cookie_file(cookies, tmp_dir)
+    try:
+        # dl_coursera writes <outdir>/<slug>/.cache/crawl.pkl but does not create the folder.
+        os.makedirs(os.path.join(course_dir, ".cache"), exist_ok=True)
+        course = _call_crawl(cookie_file, slug, output_dir)
+        return [_to_task(raw, output_dir) for raw in gather_dl_tasks(output_dir, course)]
+    except Exception as exc:  # noqa: BLE001 - every exception leaves typed
+        raise map_engine_error(exc) from exc
+    finally:
+        try:
+            os.remove(cookie_file)
+        except OSError:
+            pass
