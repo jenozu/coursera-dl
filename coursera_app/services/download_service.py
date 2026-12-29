@@ -8,7 +8,10 @@ from __future__ import annotations
 
 
 def summarize(items: list[dict]) -> dict:
-    """Count item outcomes. Each item has ``status`` (done|skipped|failed|cancelled), ``file``, ``reason``."""
+    """Count item outcomes.
+
+    Each item has ``status`` (done/skipped/failed/cancelled), ``file`` and ``reason``.
+    """
 
     def count(status: str) -> int:
         return sum(1 for i in items if i.get("status") == status)
