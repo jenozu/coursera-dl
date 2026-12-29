@@ -3,7 +3,7 @@
 Generated from `.taskmaster/tasks/tasks.json` (the source of truth). Never edit by hand; regenerate with
 `python .taskmaster/render_tasks_md.py`.
 
-**Progress: 11/39 tasks done.**
+**Progress: 12/39 tasks done.**
 
 ## Phase 0 - Prep
 
@@ -46,7 +46,7 @@ Generated from `.taskmaster/tasks/tasks.json` (the source of truth). Never edit 
 - [x] **11. Minimize and protect cookies (roadmap 3.3)** _(after 7)_\
   Cookies in memory only, CAUTH-only first; temp cookie file under data/tmp with 0600, removed after success, error and cancel, swept at startup.\
   _Test:_ .venv/Scripts/python.exe -m pytest -q tests/unit/test_auth_service.py tests/unit/test_security.py
-- [ ] **12. Safe Windows-safe file naming (roadmap 4.2)** _(after 7)_\
+- [x] **12. Safe Windows-safe file naming (roadmap 4.2)** _(after 7)_\
   Sanitize every path segment (reserved names, trailing dots, control chars), cap lengths, contain under root, de-duplicate.\
   _Test:_ .venv/Scripts/python.exe -m pytest -q tests/unit
 - [ ] **13. Phase 2 gate: ruff and pytest pass** _(after 7, 8, 9, 10, 11, 12)_\

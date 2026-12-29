@@ -35,7 +35,7 @@ from coursera_app.errors import (
     NetworkError,
     RateLimited,
 )
-from coursera_app.security import safe_course_dir
+from coursera_app.security import safe_course_dir, safe_file_path
 
 
 @dataclass(frozen=True)
@@ -172,8 +172,15 @@ def _call_crawl(cookie_file: str, slug: str, output_dir: str):
     raise EngineError(f"Unsupported dl_coursera crawl() signature: {inspect.signature(crawl)}")
 
 
-def _to_task(raw: dict, output_dir: str) -> Task:
-    path = os.path.realpath(raw["filename"])
+def _to_task(raw: dict, output_dir: str, seen: set[str]) -> Task:
+    """Re-root the engine's filename under output_dir with every segment sanitized (roadmap 4.2)."""
+    out = os.path.abspath(output_dir)
+    fn = os.path.abspath(raw["filename"])
+    try:
+        rel = os.path.relpath(fn, out)
+    except ValueError:  # another drive on Windows: keep only the file name
+        rel = os.path.basename(fn)
+    path = safe_file_path(out, list(Path(rel).parts), seen)
     return Task(url=raw["url"], path=path, kind=classify(path))
 
 
@@ -196,7 +203,8 @@ def crawl_and_gather(
         # dl_coursera writes <outdir>/<slug>/.cache/crawl.pkl but does not create the folder.
         os.makedirs(os.path.join(course_dir, ".cache"), exist_ok=True)
         course = _call_crawl(cookie_file, slug, output_dir)
-        return [_to_task(raw, output_dir) for raw in gather_dl_tasks(output_dir, course)]
+        seen: set[str] = set()
+        return [_to_task(raw, output_dir, seen) for raw in gather_dl_tasks(output_dir, course)]
     except Exception as exc:  # noqa: BLE001 - every exception leaves typed
         raise map_engine_error(exc) from exc
     finally:

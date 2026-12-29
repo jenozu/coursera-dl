@@ -191,12 +191,12 @@
       {
         "title": "Safe Windows-safe file naming (roadmap 4.2)",
         "description": "Sanitize every path segment (reserved names, trailing dots, control chars), cap lengths, contain under root, de-duplicate.",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           7
         ],
-        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. File: coursera_app/security.py or downloader.py. Uses the slug validator from phase 1.",
+        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. File: coursera_app/security.py or downloader.py. Uses the slug validator from phase 1.\n\n[2026-12-29T15:45:29-05:00] built: security.sanitize_segment (NFC, separators/control/<>:\"|?* -> _, strip leading/trailing spaces and trailing dots, '.'/'..'/empty -> _, CON/PRN/AUX/NUL/COM1-9/LPT1-9 with any extension -> _-prefixed, 80-char cap keeping extension) and safe_file_path (sanitize every segment, join under root, cap total path at 240 by shortening the file stem, case-insensitive deterministic de-dup \"name (2).ext\", containment check). engine._to_task re-roots every engine filename through it with one seen-set per crawl.\nnote: legacy app now saves to sanitized paths; for ordinary titles these equal the engine's own names, but a file previously saved under an unsanitized name would be downloaded again rather than skipped (recorded as a risk in the M2 report).\ntests: tests/unit 104 passed 22 skipped; full suite 118 passed 30 skipped; ruff clean.",
         "testStrategy": ".venv/Scripts/python.exe -m pytest -q tests/unit",
         "complexity": 4,
         "review": true,
@@ -839,7 +839,7 @@
         }
       ],
       "created": "2026-11-16",
-      "updated": "2026-12-29T15:44:13-05:00",
+      "updated": "2026-12-29T15:45:29-05:00",
       "goal": "Reliable local download manager (FastAPI + plain HTML/JS, Windows, 127.0.0.1 only) for Coursera material the user's own account is enrolled in.",
       "non_goals": [
         "No bypassing Coursera auth, enrollment, paywalls or DRM",
