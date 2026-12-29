@@ -160,12 +160,12 @@
       {
         "title": "Settings module (roadmap 2.4)",
         "description": "JSON settings data/settings.json (download dir, default types), COURSERA_DOWNLOAD_DIR override, validate directory is writable.",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           7
         ],
-        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. File: coursera_app/settings.py.",
+        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. File: coursera_app/settings.py.\n\n[2026-12-29T15:43:10-05:00] built: settings.load_settings (defaults -> data/settings.json, unknown keys ignored, corrupt file -> defaults -> COURSERA_DOWNLOAD_DIR override) and save_settings (download_dir created + write-probed, concurrency >=1, known types only, atomic temp+os.replace). Legacy app keeps config.py (.env) until M7; settings.py is used from M5. Unwritable test uses a file as parent dir (works as root/Windows). tests: test_settings 9 passed; ruff clean.",
         "testStrategy": ".venv/Scripts/python.exe -m pytest -q tests/unit/test_settings.py",
         "complexity": 3,
         "phase": 2,
@@ -839,7 +839,7 @@
         }
       ],
       "created": "2026-11-16",
-      "updated": "2026-12-29T15:42:46-05:00",
+      "updated": "2026-12-29T15:43:10-05:00",
       "goal": "Reliable local download manager (FastAPI + plain HTML/JS, Windows, 127.0.0.1 only) for Coursera material the user's own account is enrolled in.",
       "non_goals": [
         "No bypassing Coursera auth, enrollment, paywalls or DRM",
