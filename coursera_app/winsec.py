@@ -76,45 +76,52 @@ def _api():
     ptr, out = ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)
     dword, pdword = wintypes.DWORD, ctypes.POINTER(wintypes.DWORD)
     pbool = ctypes.POINTER(wintypes.BOOL)
-    signatures = {
-        k.GetCurrentProcess: ([], wintypes.HANDLE),
-        k.CloseHandle: ([wintypes.HANDLE], wintypes.BOOL),
-        k.LocalFree: ([ptr], ptr),
-        k.CreateFileW: (
+    signatures = [
+        (k.GetCurrentProcess, [], wintypes.HANDLE),
+        (k.CloseHandle, [wintypes.HANDLE], wintypes.BOOL),
+        (k.LocalFree, [ptr], ptr),
+        (
+            k.CreateFileW,
             [wintypes.LPCWSTR, dword, dword, ptr, dword, dword, wintypes.HANDLE],
             wintypes.HANDLE,
         ),
-        a.OpenProcessToken: (
+        (
+            a.OpenProcessToken,
             [wintypes.HANDLE, dword, ctypes.POINTER(wintypes.HANDLE)],
             wintypes.BOOL,
         ),
-        a.GetTokenInformation: (
+        (
+            a.GetTokenInformation,
             [wintypes.HANDLE, ctypes.c_int, ptr, dword, pdword],
             wintypes.BOOL,
         ),
-        a.ConvertSidToStringSidW: ([ptr, out], wintypes.BOOL),
-        a.ConvertStringSecurityDescriptorToSecurityDescriptorW: (
+        (a.ConvertSidToStringSidW, [ptr, out], wintypes.BOOL),
+        (
+            a.ConvertStringSecurityDescriptorToSecurityDescriptorW,
             [wintypes.LPCWSTR, dword, out, pdword],
             wintypes.BOOL,
         ),
-        a.GetSecurityInfo: ([wintypes.HANDLE, ctypes.c_int, dword, out, out, out, out, out], dword),
-        a.GetNamedSecurityInfoW: (
+        (a.GetSecurityInfo, [wintypes.HANDLE, ctypes.c_int, dword, out, out, out, out, out], dword),
+        (
+            a.GetNamedSecurityInfoW,
             [wintypes.LPCWSTR, ctypes.c_int, dword, out, out, out, out, out],
             dword,
         ),
-        a.SetNamedSecurityInfoW: (
+        (
+            a.SetNamedSecurityInfoW,
             [wintypes.LPWSTR, ctypes.c_int, dword, ptr, ptr, ptr, ptr],
             dword,
         ),
-        a.GetSecurityDescriptorControl: (
+        (
+            a.GetSecurityDescriptorControl,
             [ptr, ctypes.POINTER(wintypes.WORD), pdword],
             wintypes.BOOL,
         ),
-        a.GetSecurityDescriptorDacl: ([ptr, pbool, out, pbool], wintypes.BOOL),
-        a.GetAclInformation: ([ptr, ptr, dword, ctypes.c_int], wintypes.BOOL),
-        a.GetAce: ([ptr, dword, out], wintypes.BOOL),
-    }
-    for function, (argtypes, restype) in signatures.items():
+        (a.GetSecurityDescriptorDacl, [ptr, pbool, out, pbool], wintypes.BOOL),
+        (a.GetAclInformation, [ptr, ptr, dword, ctypes.c_int], wintypes.BOOL),
+        (a.GetAce, [ptr, dword, out], wintypes.BOOL),
+    ]
+    for function, argtypes, restype in signatures:
         function.argtypes, function.restype = argtypes, restype
     return a, k
 
