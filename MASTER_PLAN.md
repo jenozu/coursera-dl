@@ -1,6 +1,22 @@
 # Coursera Downloader — Master Plan
 
-This file is the source of truth for the project. Complete work phase-by-phase, update checkboxes after verification, and commit each meaningful checkpoint.
+This file is the source of truth for the project's scope and feature checklist. Complete work phase-by-phase, update checkboxes after verification, and commit each meaningful checkpoint.
+
+## Rebuild milestone status (M0–M8)
+
+The FastAPI rebuild is tracked task-by-task in `.taskmaster/tasks/tasks.json` (rendered as `TASKS.md`); milestone
+Mn = Taskmaster phase n, and acceptance criteria live in `docs/audit/IMPROVEMENT_ROADMAP.md`. The legacy feature
+phases below (Phase 1–8) are a different numbering: **"Phase 3" below is not M3.** Tick a feature box only when the
+feature is verified in the app the user runs.
+
+- [x] M0 Prep — merged to `rebuild/fastapi` via PR #1 (2026-11-16)
+- [x] M1 Critical fixes (roadmap 1.1–1.6, tasks 2–6) — merged via PR #3 (2026-12-29, `5d78d7e`); CI green.
+  Four eyes-on checks deferred, not yet performed: `.taskmaster/docs/manual-checks.md`.
+- [ ] M2 Backend core · [ ] M3 Download engine · [ ] M4 Auth hardening · [ ] M5 API · [ ] M6 Web UI
+- [ ] M7 Cutover and docs · [ ] M8 Live verification and release
+
+M1 changed the legacy app's download path (own download loop with per-item outcomes, slug and path checks,
+localhost-only Streamlit); none of the unticked feature boxes below became verified by it.
 
 ## Phase 1 — Foundation
 - [x] Refactor the single-file prototype into a maintainable project structure
@@ -97,7 +113,8 @@ This file is the source of truth for the project. Complete work phase-by-phase, 
 - [ ] Document upgrades and troubleshooting
 
 ## Reference Implementation Notes
-- `touhid314/Coursera-Downloader` is a useful reference for browser-cookie authentication and UI behavior, but its download service has a current 2026 outage report.\n- `FLZ101/dl_coursera` is used as the maintained MIT-licensed crawl/download backend.
+- `touhid314/Coursera-Downloader` is a useful reference for browser-cookie authentication and UI behavior, but its download service has a current 2026 outage report.
+- `FLZ101/dl_coursera` is used as the maintained MIT-licensed crawl/download backend.
 - Do not copy its telemetry/remote notification behavior into this project.
 - Prefer our own clean service boundaries and tests instead of copying the reference repository wholesale.
 

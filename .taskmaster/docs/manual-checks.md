@@ -11,3 +11,29 @@ with numbered steps and the expected result.
 ## Agent-checkable
 
 ## Eyes-on
+
+Status of every item below: NOT YET PERFORMED. Deferred from M1 on 2026-12-29 so M1 could merge; none blocks M2.
+
+### Task 3 - Streamlit outcome summary, failure path (2026-12-29)
+Roadmap 1.2. Verified by reading app.py only; no AppTest was run.
+1. Start the legacy app (`.\scripts\run.ps1`) with a working legacy setup (see the Python check below).
+2. Download a selection where at least one item fails (any item that returns an HTTP error is enough).
+Expected: status shows "Download finished with errors", a warning reads "Downloaded X, skipped Y, failed Z",
+and each failed file is listed with its reason. A run with no failures shows a green success message.
+
+### Task 4 - Streamlit not reachable from the LAN (2026-12-29)
+Roadmap 1.3. Recorded once in the task 4 log on 2026-11-16; repeat after the merge.
+1. `.\scripts\run.ps1`; read the startup log.
+2. From another device on the LAN, open http://<this PC's LAN IP>:8501.
+Expected: log shows only 127.0.0.1/localhost (no "Network URL"); the LAN request is refused.
+
+### Task 1 - Fresh install following the README verbatim (2026-12-29)
+Roadmap 1.4. No recorded evidence.
+1. Fresh clone of rebuild/fastapi into an empty folder, new venv, follow README steps exactly.
+Expected: the app reaches the logged-out screen; no ModuleNotFoundError and no "Missing dependency" message.
+
+### Legacy app Python version (2026-12-29)
+README requires Python 3.11 for legacy coursera-dl; memory.md records the dev venv as 3.12.
+1. `.\.venv\Scripts\python.exe --version`; then start the legacy app.
+Expected: record the version. On 3.12, expect the "Missing dependency" screen; that is a known limitation
+until task 8 removes coursera-dl, not an M1 failure. Note the result here.

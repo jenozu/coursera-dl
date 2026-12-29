@@ -19,23 +19,29 @@ Never update it per task.
 ---
 
 ## Now (overwrite each time, max 6 lines)
-- Phase 1 complete 2026-11-16 on branch phase-1 (tasks 2-6); PR via deliver.
-- Next: phase 2 (Backend core). Run `/run-phase 2`.
-- In progress: none.
-- Manual checks waiting: none.
+- M1 merged into rebuild/fastapi 2026-12-29 (PR #3, merge 5d78d7e, owner-merged; post-merge CI run 52588806450 green).
+- Next: phase 2 (Backend core), task 7 first. Run `/run-phase 2` from a branch off rebuild/fastapi.
+- In progress: none. Blocker before phase 2: owner decision on PR targeting (see human-checklist).
+- Manual checks waiting: 4 deferred M1 eyes-on checks in .taskmaster/docs/manual-checks.md (not passed yet).
+- Report: docs/reports/M1_RECONCILIATION.md.
 
 ## Facts (stable, max 15 lines)
 - Dev machine: Windows 11, PowerShell + Git Bash, Python 3.12 venv at .venv.
 - Local-only app: nothing is deployed; merging to main does not go live.
-- Default branch: main. Work branch for the rebuild: rebuild/fastapi (M0 done there).
+- Default branch: main (legacy app). Integration branch for the rebuild: rebuild/fastapi; phase PRs target it, not main.
+- deliver opens PRs with base=<default branch>; until the owner changes that, check every phase PR's base.
 - Phase numbers equal milestone numbers (phase 3 = M3).
 - Phase 8 needs the user on Windows with a real Coursera account.
 
 ## Decisions since the PRD (max 8 lines, newest first; full text in the PRD decision log)
+- 2026-12-29: rebuild/fastapi is the trunk until M7; main is merged into only at cutover. PR #2 had landed on
+  harness-bootstrap, so v2.2.1 reached the trunk via PR #3.
 - 2026-11-16: Built with master-harness v2.2.0: lead (Opus) → phase-runner (Sonnet) → builders
   haiku → sonnet → opus. Manual checks batched per phase.
 
 ## Learned / gotchas (max 15 lines, newest first)
+- CI uses default pull_request types: changing a PR's base starts no run, and there is no workflow_dispatch (close/reopen the PR to re-run).
+- README says legacy app needs Py 3.11 (coursera-dl 0.11.5); memory says dev venv is 3.12. Unresolved until task 8.
 - pytest default tmp (AppData\Temp\pytest-of-andel) is access-denied here; pytest.ini now sets --basetemp=.pytest_tmp.
 - scripts/run.ps1 starts legacy Streamlit until M5; coursera_app/download_engine.py is ruff-excluded (legacy).
 - app.py:209 doesn't catch InvalidSlug (parking-lot).
