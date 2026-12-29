@@ -19,7 +19,7 @@ Never update it per task.
 ---
 
 ## Now (overwrite each time, max 6 lines)
-- M2 on `phase-2`, PR #5, NOT merged. M2-R2 done (code 5194c7a); independent verification next.
+- M2 on `phase-2`, PR #5, NOT merged. M2-R2 done (code b4fe332); independent verification next.
 - Do not start M3 or run merge_gate: the owner approves and merges.
 - pytest 9 + setuptools upgrades done (aace0b6); only Pillow advisory left: reassess before M3 closes.
 - Manual checks NOT YET PERFORMED: 4 M1 + 2 M2 (.taskmaster/docs/manual-checks.md).
@@ -41,7 +41,7 @@ Never update it per task.
 ## Learned / gotchas (max 15 lines, newest first)
 - CI uses default pull_request types: changing a PR's base starts no run, and there is no workflow_dispatch (close/reopen the PR to re-run).
 - engine.py is the only dl_coursera importer (test enforces it); legacy download_engine delegates to it.
-- Cookie file: tmpstore.py (Windows %LOCALAPPDATA%, else data/tmp); engine loader drops blank or 0 expiry.
+- Cookie file: tmpstore.py + winsec.py (Windows ACL, only CI can test it); engine loader drops blank/0 expiry.
 - pytest default tmp (AppData\Temp\pytest-of-andel) is access-denied here; pytest.ini now sets --basetemp=.pytest_tmp.
 - scripts/run.ps1 starts legacy Streamlit until M5; coursera_app/download_engine.py is ruff-excluded (legacy).
 

@@ -1,7 +1,7 @@
 # M2-R2: residual corrections
 
 Date: 2026-12-29 · Branch `phase-2` (PR #5 to `rebuild/fastapi` @ `dd85701`) · Harness 2.2.1
-Before: `fcfcd60` · Code after: `5194c7a` · Dependency follow-up: `aace0b6` · Responds to the independent M2-R1 verification
+Before: `fcfcd60` · Code after: `5194c7a` · Dependency follow-up: `aace0b6` · Private files: `b4fe332` · Responds to the independent M2-R1 verification
 (branch `review/m2-r1-verification`, commit `660cddc`). Evidence: [docs/evidence/m2-r2/](../evidence/m2-r2/test-results.md)
 
 PR #5 is not merged. M3 has not started.
@@ -11,7 +11,7 @@ PR #5 is not merged. M3 has not started.
 | Finding | Disposition |
 |---|---|
 | R2-01 cookie expiry | Fixed |
-| R2-02 Windows temp fallback | Fixed (fails closed) |
+| R2-02 Windows temp storage | Fixed: fails closed; files are owner-only and verified (final correction below) |
 | R2-03 advisories | pytest and setuptools fixed (owner approved, 2026-12-29); Pillow deferred |
 
 ## R2-01 Cookie expiry
@@ -39,25 +39,33 @@ PR #5 is not merged. M3 has not started.
 - Locking and stale-file cleanup are unchanged. Old files in `data/tmp` are still swept.
 - POSIX behaviour is unchanged.
 
-**Limitations:** the folder's ACL is not checked at run time; it is checked by a test on GitHub's Windows
-runners only. A `LOCALAPPDATA` deliberately set to a shared folder, or a mapped network drive, is not detected.
+### Final correction: private files on Windows (`b4fe332`)
 
-### Does this block closing M2?
-**Assessment: no.** Tested on Windows CI (`tests/unit/test_m2_r3.py`) with `LOCALAPPDATA` granting Everyone
-full control:
+The owner did not accept that a permissive `LOCALAPPDATA` could expose the cookie file (it did on Python 3.11.9),
+so that limitation is removed. Permissions no longer depend on the parent folder or the Python version.
+New module `coursera_app/winsec.py` (standard-library `ctypes`; no new dependency):
 
-| Python on the runner | Temporary cookie file |
-|---|---|
-| 3.12.10 | not accessible to Everyone (the new `tmp` folder is restricted by `mkdir(0o700)`) |
-| 3.11.9 | **inherits Everyone** |
+1. The `tmp` folder must not be a junction or link, and must be owned by the current user or Administrators.
+   Its access list is then replaced (no inheritance) and read back.
+2. The cookie file is created with its access list already set: current user, SYSTEM and Administrators only,
+   nothing inherited.
+3. That list is read back from the open handle **before** anything is written. Anything else, including no list
+   at all (as on FAT), deletes the empty file.
+4. Every failure is `storage_error` with a fixed message: no path, account identifier or cookie.
 
-Python added that restriction in 3.12.4 and 3.11.10; 3.11.9 is what the Windows 3.11 job installs. Exposure needs
-all of: `LOCALAPPDATA` redirected to a folder other users can read (not the Windows default), and either an older
-Python or a `tmp` folder that already exists with broad access. The file holds the session cookie and lasts for
-the crawl, or until the next start if the app is killed.
+Locking and stale-file cleanup are unchanged. POSIX behaviour is unchanged.
 
-Recorded as an accepted limitation, for the owner or verifier to overrule. Optional hardening, not implemented:
-check the folder's ACL before writing, or require it to be inside the user profile.
+Tests (`tests/unit/test_m2_r4_private_files.py`) check the result with PowerShell and `whoami`, not with the code
+under test, on Windows with Python 3.11.9 and 3.12.10: `LOCALAPPDATA` open to Everyone; an existing broad `tmp`
+folder; a folder with another owner; a junction; and simulated unverifiable permissions.
+
+**What this does not cover**
+- SYSTEM, Administrators and any program running as the same user can read the file.
+- With full control of a parent folder, another user could still delete or rename the file or folder. They
+  cannot read the file, but a swap between writing and the engine reading it is not prevented.
+- A real FAT volume or network share was not tested; the no-access-list case is simulated.
+- An existing `tmp` folder has its permissions replaced. It is the app's own folder.
+- Not yet run on the owner's machine.
 
 ## The 24-hour expiry
 

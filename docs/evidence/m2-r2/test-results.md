@@ -42,6 +42,23 @@ Skip count is unchanged. No existing test was edited, removed or disabled.
 The first push of the added tests (`2d67248`, runs 52629811557 and 52629804912) failed CI on a line-length lint
 error in the new file; `aace0b6` fixes it. The sections above describe the earlier commit `5194c7a`.
 
+## Private temporary files, commit `b4fe332`
+
+| Check | Result |
+|---|---|
+| Local Linux `pytest -q`, `ruff check .` | 233 passed, 38 skipped; clean |
+| Gate 13, `check_engine.py`, `pip-audit -r requirements.txt` | PASS; signatures unchanged; pillow only |
+| CI run 52633585017 | four jobs green; Ubuntu 233/38, Windows 240/31; audit: pillow only (`ci-private-files-b4fe332.txt`) |
+
+The extra Ubuntu skips are the Windows-only tests (seven), which ran in both Windows jobs.
+
+Two earlier pushes failed on Windows only, which Linux could not show:
+- `59bfb8c` (run 52632191268): `ctypes` functions used as dictionary keys, so every cookie write raised.
+- `f4a5264` (run 52632881882): product code passed; the test's PowerShell check inherited `PSModulePath` from
+  the CI shell and could not run `Get-Acl`.
+
+The `aace0b6` results above describe the code before this change.
+
 ## Independent verification
 
 1. Check out `phase-2`; `pip install -r requirements-dev.txt`; `ruff check .`; `pytest -q -rs`.

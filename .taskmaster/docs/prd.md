@@ -116,6 +116,7 @@ No cycles; `services/` never imports FastAPI or Streamlit.
 - Windows path length (260): downloader must shorten names.
 
 ## Decision log
+- 2026-12-29: (M2-R2, owner) temp credential files must be private even if LOCALAPPDATA is shared; verify on Windows before writing.
 - 2026-12-29: (M2-R2, owner) pytest>=9.0.3,<10; CI installs setuptools>=84.1.0. Pillow advisory stays deferred.
 - 2026-12-29: (M2-R2) Windows has no temp-folder fallback: without a usable LOCALAPPDATA the download fails closed.
 - 2026-12-29: (M2-R1) On Windows the temporary cookie file lives in `%LOCALAPPDATA%\coursera-downloader\tmp`, not `data/tmp`, for per-user permissions (amends roadmap 3.3).
