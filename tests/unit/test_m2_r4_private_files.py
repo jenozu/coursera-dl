@@ -63,13 +63,16 @@ def _acl(path):
         "$a.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier])"
         " | ForEach-Object { $_.IdentityReference.Value }"
     )
-    out = subprocess.run(  # noqa: S603
+    # A PSModulePath inherited from PowerShell 7 stops Windows PowerShell loading Get-Acl.
+    env = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}
+    done = subprocess.run(  # noqa: S603
         ["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
         capture_output=True,
         text=True,
-        check=True,
-        env=os.environ | {"ACL_PATH": str(path)},
-    ).stdout.split()
+        env=env | {"ACL_PATH": str(path)},
+    )
+    assert done.returncode == 0, done.stderr
+    out = done.stdout.split()
     return set(out[1:]), out[0] == "True"
 
 
