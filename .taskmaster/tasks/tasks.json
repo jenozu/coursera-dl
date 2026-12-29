@@ -17,12 +17,12 @@
       {
         "title": "Own the download step in downloader.py (roadmap 1.1, C-1, H-1)",
         "description": "Stop calling dl_coursera_run.download(); our downloader returns per-item results done/skipped/failed and ignores the engine failed-list file.",
-        "status": "pending",
+        "status": "done",
         "priority": "high",
         "dependencies": [
           1
         ],
-        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. Files: coursera_app/downloader.py, download_engine.py (legacy app must keep working), tests/unit/test_downloader.py, tests/test_download_engine.py. Do not read or write download.dl_tasks_failed.json.",
+        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. Files: coursera_app/downloader.py, download_engine.py (legacy app must keep working), tests/unit/test_downloader.py, tests/test_download_engine.py. Do not read or write download.dl_tasks_failed.json.\n\n[2026-11-16T11:03:21-05:00] built: downloader.download_one (no Range resume), download_engine owns loop, app.py summary; tests pass\n\n[2026-11-16T11:04:54-05:00] opus fixes: restored 4 skipped placeholder tests (roadmap 4.1/4.3) in tests/unit/test_downloader.py; downloader skips length check when Content-Encoding set (iter_content decodes gzip); download_engine catches ValueError from os.path.commonpath (different drives) and records path_outside_output. pytest task files 9 passed 4 skipped; full suite 21 passed 43 skipped; ruff clean.\n\n[2026-11-16T11:06:41-05:00] done by opus, escalated from sonnet; verified",
         "testStrategy": ".venv/Scripts/python.exe -m pytest -q tests/unit/test_downloader.py tests/test_download_engine.py",
         "complexity": 6,
         "review": true,
@@ -33,12 +33,12 @@
       {
         "title": "Report download outcomes in the Streamlit UI (roadmap 1.2)",
         "description": "Replace 'Finished' with 'Downloaded X, skipped Y, failed Z' and list failed files with reasons; rename download_tasks to selected_tasks.",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           2
         ],
-        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. Files: app.py, download_engine.py.",
+        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. Files: app.py, download_engine.py.\n\n[2026-11-16T15:18:05-05:00] plan (haiku): coursera_app/download_engine.py, tests/test_download_engine.py - task 2 already built the app.py X/Y/Z summary and failure list; remaining: drop duplicate download_tasks key, assert failure file/reason and selected_tasks in test.\nbuilt: removed \"download_tasks\" from download_course() result (app.py reads selected_tasks only); extended test_http_500_reported_failed_in_summary with file name, selected_tasks, and no download_tasks key.\ntests: task files 9 passed 4 skipped with --basetemp outside pytest-of-andel; default tmp_path gives 9 PermissionError (pre-existing, WinError 5 on pytest-of-andel). ruff I001 in app.py is pre-existing on baseline.\n\n[2026-11-16T15:18:05-05:00] app.py UI gaps: none left; zero-failure path shows st.success, failure path st.warning naming files (verified by reading, no AppTest run)\n\n[2026-11-16T15:19:12-05:00] done by haiku; verified\n\n[2026-11-16T15:19:16-05:00] note: UI outcome lines verified by reading app.py only, no AppTest; add to manual-checks if wanted",
         "testStrategy": ".venv/Scripts/python.exe -m pytest -q tests",
         "complexity": 3,
         "phase": 1,
@@ -48,12 +48,12 @@
       {
         "title": "Bind Streamlit to localhost, disable usage stats (roadmap 1.3, H-2)",
         "description": "Commit .streamlit/config.toml (address 127.0.0.1, gatherUsageStats=false), make scripts/run.ps1 use it, document it.",
-        "status": "pending",
+        "status": "done",
         "priority": "high",
         "dependencies": [
           1
         ],
-        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. Remove .streamlit/ from .gitignore for config.toml only.",
+        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. Remove .streamlit/ from .gitignore for config.toml only.\n\n[2026-11-16T12:43:09-05:00] plan (haiku): .streamlit/config.toml (new), .gitignore (.streamlit/* + !config.toml), tests/test_streamlit_config.py (new), README run note - config-file approach, no app code change.\noutcome: config.toml committed-ready; streamlit run app.py from repo root logs only \"URL: http://127.0.0.1:8501\" (no Network URL); curl to LAN IP 10.0.0.115:8501 refused (exit 7). pytest: 14 passed, 9 errors pre-existing (Windows pytest tmp_path PermissionError, same on baseline).\ndiscrepancy: scripts/run.ps1 runs run.py, a stub that exits 1 and does not start Streamlit. Left run.ps1 unchanged (it is the M5 launcher). Config is picked up automatically from repo root, so run.ps1 needs no change until it starts Streamlit.\n\n[2026-11-16T12:43:09-05:00] testStrategy: streamlit run from repo root = no Network URL (verified); pytest -q tests = 14 passed, 9 pre-existing tmp_path errors\n\n[2026-11-16T15:16:45-05:00] done by sonnet, escalated from haiku; verified",
         "testStrategy": "Start app as scripts/run.ps1 does and confirm the log shows no Network URL; .venv/Scripts/python.exe -m pytest -q tests",
         "complexity": 2,
         "phase": 1,
@@ -63,12 +63,12 @@
       {
         "title": "Validate course slugs and constrain output paths (roadmap 1.6, M-6)",
         "description": "validate_slug() (^[a-z0-9][a-z0-9-]{0,127}$) plus resolved-path containment, called from download_course().",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           1
         ],
-        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. Files: download_engine.py, coursera_app/security.py, tests/unit/test_security.py.",
+        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. Files: download_engine.py, coursera_app/security.py, tests/unit/test_security.py.\n\n[2026-11-16T15:20:20-05:00] plan (haiku): coursera_app/security.py (validate_slug, safe_course_dir), coursera_app/download_engine.py (call safe_course_dir before cookie write), tests/unit/test_security.py (un-skip 1.6 tests, keep 4.2/5.1 skipped) - regex fullmatch, realpath containment, InvalidSlug from errors.py\n\n[2026-11-16T15:20:24-05:00] done (haiku): validate_slug uses re.fullmatch on [a-z0-9][a-z0-9-]{0,127} and raises InvalidSlug; safe_course_dir validates then checks realpath containment with commonpath. download_course() calls safe_course_dir before writing the cookie file (so errors are not wrapped in DownloadEngineError) and uses its result for .cache. Un-skipped traversal, accept, containment tests; 4.2 and 5.1 tests stay skipped. Tests: tests/unit/test_security.py 15 passed 2 skipped; tests/test_download_engine.py 5 passed. Ruff: only pre-existing I001/UP035 in download_engine.py import block (not touched).\n\n[2026-11-16T15:20:25-05:00] note: an earlier malformed log heredoc may have written an empty note on task 5; ignore it.\n\n[2026-11-16T15:21:34-05:00] done by haiku; verified",
         "testStrategy": ".venv/Scripts/python.exe -m pytest -q tests/unit/test_security.py",
         "complexity": 3,
         "review": true,
@@ -79,7 +79,7 @@
       {
         "title": "Phase 1 gate: ruff and pytest pass",
         "description": "Free script gate before the phase PR.",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           2,
@@ -87,7 +87,7 @@
           4,
           5
         ],
-        "details": "",
+        "details": "[2026-11-16T15:21:42-05:00] script check FAILED: `.venv/Scripts/python.exe -m pytest -q` exit 1 (expected 0); details in .claude/tmp/checks/6.log\n\n[2026-11-16T15:22:24-05:00] script check passed: 2 command(s), 9.4s, no model used",
         "testStrategy": "python .taskmaster/run_checks.py run --only <id>",
         "complexity": 3,
         "runner": "script",
@@ -839,7 +839,7 @@
         }
       ],
       "created": "2026-11-16",
-      "updated": "2026-11-16T07:27:11-05:00",
+      "updated": "2026-11-16T15:22:24-05:00",
       "goal": "Reliable local download manager (FastAPI + plain HTML/JS, Windows, 127.0.0.1 only) for Coursera material the user's own account is enrolled in.",
       "non_goals": [
         "No bypassing Coursera auth, enrollment, paywalls or DRM",
