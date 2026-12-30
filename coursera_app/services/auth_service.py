@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 
 import requests
 
-from coursera_app import security
+from coursera_app import netguard, security
 from coursera_app.errors import AppError, AuthExpired, BadResponse, NetworkError, RateLimited
 
 log = logging.getLogger(__name__)
@@ -24,7 +24,8 @@ MEMBERSHIPS_URL = (
     "https://api.coursera.org/api/memberships.v1"
     "?includes=courseId,courses.v1&q=me&showHidden=true&filter=current,preEnrolled"
 )
-TIMEOUT = (10, 30)  # connect, read seconds
+TIMEOUT = (netguard.CONNECT_TIMEOUT, 30)  # connect, read seconds
+CHECK_DEADLINE = 45.0  # wall-clock limit for the whole memberships reply
 _SCHEME = "https"  # tests on the loopback fake server override this; nothing else does
 
 
@@ -151,14 +152,15 @@ def check_session(store: SessionStore, *, url: str | None = None) -> str:
     """Check the store's sign-in now and remember the result."""
     generation, cookies = store._snapshot()
     result = check_cookies(cookies, url=url)
-    store._record(result, generation)
+    if not netguard.cancelled():  # an aborted check says nothing
+        store._record(result, generation)
     return result
 
 
-def fetch_course_slugs(
+def fetch_courses(
     cookies: Sequence[dict], *, url: str = MEMBERSHIPS_URL, timeout=TIMEOUT
-) -> list[str]:
-    """One memberships request; returns enrolled course slugs or raises a typed AppError.
+) -> list[dict]:
+    """One memberships request: ``[{"slug", "name"}]`` of enrolled courses, or a typed AppError.
 
     Cookies keep their domain, path and secure scope, and redirects are not followed.
     """
@@ -169,11 +171,19 @@ def fetch_course_slugs(
     if target.scheme != _SCHEME or not security.is_allowed_domain(target.hostname or ""):
         raise NetworkError("Refusing to send Coursera cookies to an unexpected address.")
     try:
-        resp = requests.get(url, cookies=jar, timeout=timeout, allow_redirects=False)
-    except requests.RequestException as exc:
+        with (
+            netguard.Guard(netguard.current_cancel(), CHECK_DEADLINE) as guard,
+            guard.session() as session,
+        ):
+            resp = session.get(
+                url, cookies=jar, timeout=timeout, allow_redirects=False
+            )
+    except (requests.RequestException, OSError) as exc:
         raise NetworkError(
             f"Could not reach Coursera ({type(exc).__name__})."
         ) from exc
+    if guard.reason:  # the reply may be cut short
+        raise NetworkError("Coursera took too long to reply.")
     if resp.status_code in (401, 403):
         raise AuthExpired("Coursera rejected the session.")
     if resp.status_code == 429:
@@ -182,11 +192,19 @@ def fetch_course_slugs(
         raise NetworkError(f"Coursera returned HTTP {resp.status_code}.")
     try:
         data = resp.json()
-        courses = data["linked"]["courses.v1"]
-        slugs = [str(c["slug"]) for c in courses]
-    except (ValueError, KeyError, TypeError) as exc:
+        courses = [
+            {"slug": str(c["slug"]), "name": str(c.get("name") or c["slug"])}
+            for c in data["linked"]["courses.v1"]
+        ]
+    except (ValueError, KeyError, TypeError, AttributeError) as exc:
         raise BadResponse("Coursera's course list reply had an unexpected shape.") from exc
-    return slugs
+    return courses
+
+
+def fetch_course_slugs(
+    cookies: Sequence[dict], *, url: str = MEMBERSHIPS_URL, timeout=TIMEOUT
+) -> list[str]:
+    return [c["slug"] for c in fetch_courses(cookies, url=url, timeout=timeout)]
 
 
 def list_courses(store: SessionStore, *, url: str = MEMBERSHIPS_URL) -> list[str]:

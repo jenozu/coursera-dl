@@ -28,10 +28,18 @@ def connect(path: str = "data/app.db") -> sqlite3.Connection:
     try:
         conn.execute("PRAGMA journal_mode = WAL")
         conn.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
+        _migrate(conn)
     except BaseException:
         conn.close()
         raise
     return conn
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    """Add columns that databases from earlier versions lack."""
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(jobs)")}
+    if "items_json" not in columns:
+        conn.execute("ALTER TABLE jobs ADD COLUMN items_json TEXT")
 
 
 @contextlib.contextmanager

@@ -27,6 +27,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit
 import requests
 from urllib3 import exceptions as urllib3_errors
 
+from coursera_app import netguard
 from coursera_app.errors import Cancelled
 from coursera_app.locks import file_lock
 
@@ -34,6 +35,11 @@ _CHUNK = 64 * 1024
 _RETRY_STATUS = {408, 425, 429}  # plus every 5xx; anything else is permanent
 MAX_DELAY = 30.0
 MAX_RETRY_AFTER = 300.0  # a longer wait fails the item instead of retrying early
+HEADER_DEADLINE = 60.0  # wall-clock limit until the reply's headers are complete
+# A transfer that delivers fewer than STALL_BYTES in STALL_SECONDS is dropped and retried; the
+# .part file stays, so the next attempt resumes. There is no limit on a healthy transfer.
+STALL_SECONDS = 60.0
+STALL_BYTES = 32 * 1024
 _SIGNING = re.compile(
     r"(?i)^(expires|expiry|signature|key-pair-id|policy|hmac|token|x-amz-.*|x-goog-.*)$"
 )
@@ -216,7 +222,12 @@ class _Fetch:
         if resumable:
             headers["Range"] = f"bytes={offset}-"
             headers["If-Range"] = meta["validator"]
-        with requests.get(self.url, stream=True, timeout=self.timeout, headers=headers) as r:
+        with (
+            netguard.Guard(self.cancel, HEADER_DEADLINE) as guard,
+            guard.session() as session,
+            session.get(self.url, stream=True, timeout=self.timeout, headers=headers) as r,
+        ):
+            guard.disarm()  # from here the minimum-progress rule applies
             status = r.status_code
             if status == 206 and resumable:
                 return self.resume(r, meta, offset)
@@ -309,6 +320,7 @@ class _Fetch:
         received and notices a cancel between packets rather than every 64 KiB.
         """
         decoder = _decoder(r.headers.get("Content-Encoding"))
+        since, received = time.monotonic(), 0
         with open(target, mode) as f:
             while not self.cancel.is_set():
                 try:
@@ -319,11 +331,17 @@ class _Fetch:
                     raise _Retry("network_error") from exc
                 if not data:
                     break
+                received += len(data)
                 for piece in decoder.feed(data):
                     f.write(piece)
                     done += len(piece)
                 if self.on_progress:
                     self.on_progress(self.path, done, total)
+                if time.monotonic() - since >= STALL_SECONDS:
+                    if received < STALL_BYTES:
+                        f.flush()
+                        raise _Retry("too_slow")
+                    since, received = time.monotonic(), 0
         if self.cancel.is_set():
             return None
         if not decoder.complete:
@@ -337,7 +355,7 @@ def download_one(
     *,
     cancel: threading.Event,
     on_progress: ProgressCb | None = None,
-    timeout: tuple[float, float] = (10, 30),
+    timeout: tuple[float, float] = (netguard.CONNECT_TIMEOUT, 30),
     max_attempts: int = 4,
     base_delay: float = 1.0,
     expected_size: int | None = None,

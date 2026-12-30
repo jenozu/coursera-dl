@@ -173,13 +173,13 @@ def test_connection_error_is_network_error(cookies):
 @responses.activate
 def test_request_uses_timeout_and_sends_cauth(cookies, monkeypatch):
     seen = {}
-    real_get = requests.get
+    real_get = requests.Session.get
 
-    def spy(url, **kw):
+    def spy(self, url, **kw):
         seen.update(kw)
-        return real_get(url, **kw)
+        return real_get(self, url, **kw)
 
-    monkeypatch.setattr(requests, "get", spy)
+    monkeypatch.setattr(requests.Session, "get", spy)
     responses.get(URL, json={"linked": {"courses.v1": []}})
     fetch_course_slugs(cookies, url=URL)
     assert seen["timeout"] and seen["cookies"].get("CAUTH") == "fake-token"

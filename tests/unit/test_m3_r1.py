@@ -173,7 +173,7 @@ def test_job_waiting_for_a_busy_course_can_be_cancelled(tmp_path, monkeypatch):
         manager.start()
         job = manager.submit("slug-a", ["video"])
         time.sleep(0.3)
-        assert manager.job(job)["status"] == "crawling" and manager.cancel(job)
+        assert manager.job(job)["waiting"] == "course_busy" and manager.cancel(job)
         assert manager.wait(job, 5) == "cancelled"
     finally:
         release.set()

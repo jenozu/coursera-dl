@@ -32,7 +32,7 @@ from dl_coursera.define import (
 )
 from dl_coursera_run import crawl, gather_dl_tasks
 
-from coursera_app import cache, tmpstore
+from coursera_app import cache, netguard, tmpstore
 from coursera_app.downloader import is_inside, url_id
 from coursera_app.errors import (
     AppError,
@@ -61,7 +61,11 @@ from coursera_app.services import auth_service
 
 log = logging.getLogger(__name__)
 
-REQUEST_TIMEOUT = (10, 30)  # connect, read: dl_coursera sets none of its own
+# connect, read: dl_coursera sets none of its own
+REQUEST_TIMEOUT = (netguard.CONNECT_TIMEOUT, 30)
+# Wall-clock limit for one course's whole crawl, however slowly bytes arrive (settings:
+# crawl_timeout_minutes).
+CRAWL_TIMEOUT = 15 * 60.0
 _crawl_context = threading.local()
 
 
@@ -81,6 +85,9 @@ class _EngineSession(requests.Session):
     def __init__(self) -> None:
         super().__init__()
         self.cancel = getattr(_crawl_context, "cancel", None)
+        self.guard = getattr(_crawl_context, "guard", None)
+        if self.guard is not None:
+            self.guard.mount(self)
         # Only the first session of a crawl runs the sign-in test.
         probing = getattr(_crawl_context, "probe_pending", False)
         _crawl_context.probe_pending = False
@@ -91,6 +98,8 @@ class _EngineSession(requests.Session):
     def request(self, method, url, **kwargs):
         if self.cancel is not None and self.cancel.is_set():
             raise requests.ConnectionError("cancelled")
+        if self.guard is not None and self.guard.reason:
+            raise requests.ConnectionError(self.guard.reason)
         if self.slug:
             if url == define.URL_COURSE_1(self.slug):
                 self.probe_slug = self.slug
@@ -99,7 +108,8 @@ class _EngineSession(requests.Session):
         kwargs.setdefault("timeout", REQUEST_TIMEOUT)
         response = super().request(method, url, **kwargs)
         if self.slug and url == define.URL_SPEC(self.slug):
-            self.probe_slug = _specialization_course(response, self.signed_in_with)
+            with netguard.cancel_scope(self.cancel):  # this may be an engine worker thread
+                self.probe_slug = _specialization_course(response, self.signed_in_with)
         return response
 
 
@@ -371,6 +381,7 @@ def crawl_and_gather(
     max_age: float = cache.MAX_AGE_SECONDS,
     on_partial: Callable[[], None] | None = None,
     cancel: threading.Event | None = None,
+    timeout: float | None = None,
 ) -> list[Task]:
     """Return the download tasks for a course and, if ``reading``, write its reading pages.
 
@@ -379,7 +390,8 @@ def crawl_and_gather(
     is copied out through our path rules. Temporary files are deleted in every outcome. Every
     failure leaves as a typed AppError. ``on_partial`` is called if the engine gave up on part
     of the course, so the returned list is incomplete. The course is locked while this runs, and
-    ``cancel`` stops the crawl at its next request.
+    ``cancel`` aborts the crawl, including a request in flight; so does ``timeout`` seconds
+    of wall-clock time (default ``CRAWL_TIMEOUT``), which raises a retryable NetworkError.
     """
     install_redaction()  # dl_coursera logs whole asset records, signed URLs included
     try:
@@ -388,14 +400,15 @@ def crawl_and_gather(
         with course_lock(str(course_dir), cancel):
             return _gather_locked(
                 cookies, slug, output_dir, course_dir, refresh, tmp_dir, reading, max_age,
-                on_partial, cancel,
+                on_partial, cancel, CRAWL_TIMEOUT if timeout is None else timeout,
             )
     except Exception as exc:  # noqa: BLE001 - every exception leaves typed
         raise map_engine_error(exc) from exc
 
 
 def _gather_locked(
-    cookies, slug, output_dir, course_dir, refresh, tmp_dir, reading, max_age, on_partial, cancel
+    cookies, slug, output_dir, course_dir, refresh, tmp_dir, reading, max_age, on_partial,
+    cancel, timeout,
 ) -> list[Task]:
     cookie_file = None
     try:
@@ -416,8 +429,11 @@ def _gather_locked(
             logging.getLogger().addHandler(watch)
             _crawl_context.cancel, _crawl_context.slug = cancel, slug
             _crawl_context.cookies, _crawl_context.probe_pending = cookies, True
+            guard = netguard.Guard(cancel, timeout)
+            _crawl_context.guard = guard
             try:
-                course = _call_crawl(cookie_file, slug, staging)
+                with guard:
+                    course = _call_crawl(cookie_file, slug, staging)
             except Exception as exc:
                 # Our own check decides whether the sign-in expired (roadmap 3.2). A refusal
                 # while it is valid is about this course, not the session, and a check that
@@ -437,11 +453,13 @@ def _gather_locked(
                         ) from exc
                 raise
             finally:
-                _crawl_context.cancel = _crawl_context.slug = None
+                _crawl_context.cancel = _crawl_context.slug = _crawl_context.guard = None
                 _crawl_context.cookies, _crawl_context.probe_pending = (), False
                 logging.getLogger().removeHandler(watch)
                 if cancel is not None and cancel.is_set():
                     raise Cancelled("The crawl was cancelled.")
+                if guard.reason == "deadline":
+                    raise NetworkError("Reading the course took too long and was stopped.")
             _sanitize_structure(course)
             seen: set[str] = set()
             tasks = [
