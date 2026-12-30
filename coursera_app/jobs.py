@@ -5,6 +5,11 @@ One worker thread, one job at a time, a ``threading.Event`` per job for cancel.
     queued -> crawling -> downloading -> done | done_with_errors
     queued | crawling | downloading -> cancelled
     crawling | downloading -> failed | interrupted
+    crawling | downloading -> queued, paused: the sign-in expired (roadmap 3.5)
+
+A paused job is a ``queued`` row whose ``error_code`` is ``paused_auth``: the worker passes over
+it until ``resume``. ``job`` and ``jobs`` report it as ``paused == "auth"``. An expiry pauses
+the running job and every waiting one instead of failing them.
 
 On startup, jobs left in ``crawling``/``downloading`` become ``interrupted``. Queued jobs stay
 queued until ``start``. Cookies are asked for when a job runs and are never written here; no
@@ -23,10 +28,11 @@ from collections.abc import Callable, Sequence
 
 from coursera_app import db, engine, tmpstore
 from coursera_app.downloader import ItemResult, download_one, url_id
-from coursera_app.errors import AppError, StorageError
+from coursera_app.errors import AppError, AuthExpired, StorageError
 from coursera_app.locks import course_lock
 from coursera_app.logging_setup import redact
 from coursera_app.security import safe_course_dir, validate_slug
+from coursera_app.services import auth_service
 from coursera_app.services.download_service import run_downloads, summarize
 from coursera_app.settings import KNOWN_TYPES
 
@@ -34,11 +40,17 @@ log = logging.getLogger(__name__)
 
 TRANSITIONS = {
     "queued": {"crawling", "cancelled"},
-    "crawling": {"downloading", "failed", "cancelled", "interrupted"},
-    "downloading": {"done", "done_with_errors", "failed", "cancelled", "interrupted"},
+    "crawling": {"downloading", "queued", "failed", "cancelled", "interrupted"},
+    "downloading": {"done", "done_with_errors", "queued", "failed", "cancelled", "interrupted"},
 }
 RUNNING = ("crawling", "downloading")
 RETRYABLE = ("done_with_errors", "failed", "cancelled", "interrupted")
+PAUSED = "paused_auth"  # error_code of a queued job held until the user reconnects
+_PAUSED_MESSAGE = "Your Coursera session has expired. Reconnect to continue."
+_JOB_SQL = (
+    "SELECT *, CASE WHEN status = 'queued' AND error_code = 'paused_auth' THEN 'auth' END "
+    "AS paused FROM jobs"
+)
 _MAX_EVENTS = 5000
 _PROGRESS_SECONDS = 0.5
 
@@ -56,11 +68,20 @@ class JobManager:
         download_dir: str,
         max_age: float | None = None,
         download: Callable[..., ItemResult] = download_one,
+        check: Callable[[], str] | None = None,
+        sign_in: Callable[[], object] | None = None,
+        on_auth_expired: Callable[[object], object] | None = None,
     ) -> None:
         self.db_path = os.path.abspath(db_path)
         self.download_dir = os.path.abspath(download_dir)
         self._cookies = cookies
+        # Every job checks the sign-in first; 'valid', 'expired' or 'network_error'.
+        self._check = check or (lambda: auth_service.check_cookies(self._cookies()))
         self._max_age = engine.cache.MAX_AGE_SECONDS if max_age is None else max_age
+        # ``sign_in`` names the current sign-in; ``on_auth_expired`` is told which one failed.
+        self._sign_in = sign_in or (lambda: None)
+        self._on_auth_expired = on_auth_expired
+        self._resumes = 0  # counts reconnects, to spot a failure from an earlier sign-in
         self._download = download
         self._mutex = threading.Lock()  # guards claiming, cancelling and _current
         self._current: tuple[int, threading.Event] | None = None
@@ -78,6 +99,24 @@ class JobManager:
         except BaseException:
             self._release()
             raise
+
+    @classmethod
+    def for_session(
+        cls, store: auth_service.SessionStore, db_path: str = "data/app.db", **kwargs
+    ) -> JobManager:
+        """A manager that follows one session: reconnecting resumes the paused jobs."""
+        manager = cls(
+            db_path,
+            cookies=store.cookies,
+            check=lambda: auth_service.check_session(store),
+            sign_in=store.generation,
+            on_auth_expired=store.mark_expired,
+            **kwargs,
+        )
+        store.on_valid(manager.resume)
+        if store.status()["last_check"] == "valid":
+            manager.resume()
+        return manager
 
     # ---------- public ----------
 
@@ -118,8 +157,31 @@ class JobManager:
                 row = conn.execute("SELECT status FROM jobs WHERE id = ?", (job_id,)).fetchone()
                 if row is None or row["status"] != "queued":
                     return False
+                conn.execute(  # a paused job may already have items
+                    "UPDATE items SET status = 'cancelled' WHERE job_id = ? AND status = 'queued'",
+                    (job_id,),
+                )
                 self._move(conn, job_id, "cancelled")
         return True
+
+    def resume(self) -> int:
+        """Put the jobs paused for sign-in back in the queue. Returns how many."""
+        with self._mutex:
+            if self._lock_fd is None:  # shut down: the database is no longer ours
+                return 0
+            self._resumes += 1
+            with db.transaction(self.db_path) as conn:
+                rows = conn.execute(
+                    "SELECT id FROM jobs WHERE status = 'queued' AND error_code = ?", (PAUSED,)
+                ).fetchall()
+                for row in rows:
+                    conn.execute(
+                        "UPDATE jobs SET error_code = NULL, error_msg = NULL WHERE id = ?",
+                        (row["id"],),
+                    )
+                    self._event(conn, row["id"], "info", "resumed")
+        self._wake.set()
+        return len(rows)
 
     def retry_failed(self, job_id: int) -> int:
         """Queue the same course and selection again; files already complete are skipped."""
@@ -144,11 +206,11 @@ class JobManager:
         return True
 
     def job(self, job_id: int) -> dict | None:
-        rows = self._query("SELECT * FROM jobs WHERE id = ?", (job_id,))
+        rows = self._query(f"{_JOB_SQL} WHERE id = ?", (job_id,))
         return rows[0] if rows else None
 
     def jobs(self) -> list[dict]:
-        return self._query("SELECT * FROM jobs ORDER BY id")
+        return self._query(f"{_JOB_SQL} ORDER BY id")
 
     def items(self, job_id: int) -> list[dict]:
         return self._query("SELECT * FROM items WHERE job_id = ? ORDER BY id", (job_id,))
@@ -157,11 +219,13 @@ class JobManager:
         return self._query("SELECT * FROM events WHERE job_id = ? ORDER BY id", (job_id,))
 
     def wait(self, job_id: int, timeout: float = 30.0) -> str:
-        """Block until the job is neither queued nor running; return its status."""
+        """Block until the job is paused, or neither queued nor running; return its status."""
         deadline = time.monotonic() + timeout
         while True:
-            status = self.job(job_id)["status"]
-            if status not in ("queued", *RUNNING) or time.monotonic() > deadline:
+            job = self.job(job_id)
+            status = job["status"]
+            waiting = status in ("queued", *RUNNING) and not job["paused"]
+            if not waiting or time.monotonic() > deadline:
                 return status
             time.sleep(0.02)
 
@@ -203,7 +267,41 @@ class JobManager:
             "finished_at = CASE WHEN ? THEN datetime('now') END WHERE id = ?",
             (to, code, redact(message) if message else None, to, to not in TRANSITIONS, job_id),
         )
-        self._event(conn, job_id, "error" if to == "failed" else "info", code or to)
+        event = "paused: auth" if code == PAUSED else code or to
+        self._event(conn, job_id, "error" if to == "failed" else "info", event)
+
+    def _pause(
+        self, job_id: int, cancel: threading.Event, resumes: int, sign_in: object
+    ) -> None:
+        """The sign-in expired: hold this job and every waiting one until it is renewed."""
+        with self._mutex:
+            if cancel.is_set():
+                self._end(job_id, self._stopped_state())
+                return
+            # A reconnect since this job began: it failed with the old sign-in, so run it again.
+            hold = resumes == self._resumes and sign_in == self._sign_in()
+            with db.transaction(self.db_path) as conn:
+                conn.execute(
+                    "UPDATE items SET status = 'queued', error_code = NULL WHERE job_id = ? "
+                    "AND (status IN ('queued', 'downloading') OR error_code = 'auth_expired')",
+                    (job_id,),
+                )
+                self._move(conn, job_id, "queued", PAUSED if hold else None,
+                           _PAUSED_MESSAGE if hold else None)
+                others = conn.execute(
+                    "SELECT id FROM jobs WHERE status = 'queued' AND error_code IS NULL "
+                    "AND id != ?",
+                    (job_id,),
+                ).fetchall()
+                for row in others if hold else []:
+                    conn.execute(
+                        "UPDATE jobs SET error_code = ?, error_msg = ? WHERE id = ?",
+                        (PAUSED, _PAUSED_MESSAGE, row["id"]),
+                    )
+                    self._event(conn, row["id"], "info", "paused: auth")
+            self._current = None  # a later cancel acts on the queued row
+            if hold and self._on_auth_expired:
+                self._on_auth_expired(sign_in)
 
     def _end(self, job_id: int, to: str, code: str | None = None, message: str | None = None):
         """Move to a final state and settle every item that had not finished."""
@@ -239,7 +337,9 @@ class JobManager:
             self._recover()
             with db.transaction(self.db_path) as conn:
                 row = conn.execute(
-                    "SELECT * FROM jobs WHERE status = 'queued' ORDER BY id LIMIT 1"
+                    "SELECT * FROM jobs WHERE status = 'queued' AND error_code IS NOT ? "
+                    "ORDER BY id LIMIT 1",
+                    (PAUSED,),
                 ).fetchone()
                 if row is None:
                     return None
@@ -269,19 +369,40 @@ class JobManager:
 
     def _run(self, job: dict, cancel: threading.Event) -> None:
         job_id = job["id"]
+        resumes, sign_in = self._resumes, self._sign_in()
         try:
             os.makedirs(self.download_dir, exist_ok=True)
             course_dir = str(safe_course_dir(self.download_dir, job["slug"]))
             with course_lock(course_dir, cancel):  # held from the crawl to the last file
+                # Before every job, cached or not. 'network_error' says nothing about the
+                # sign-in, so the job goes on and reports whatever the network does.
+                if not cancel.is_set():
+                    if self._check() == "expired":
+                        raise AuthExpired("Your Coursera session has expired.")
+                    resumes = self._resumes  # this check may itself have resumed the queue
                 self._download_job(job, cancel)
         except Exception as exc:  # noqa: BLE001 - every failure ends the job, typed
             error = engine.map_engine_error(exc)
             if not isinstance(exc, AppError):
                 log.error("Job %s failed (%s).", job_id, type(exc).__name__)
+            # An expiry can surface as some other failure, so ask once before blaming the job.
+            expired = isinstance(error, AuthExpired) or (
+                not cancel.is_set() and self._expired()
+            )
             if cancel.is_set():
                 self._end(job_id, self._stopped_state())
+            elif expired:
+                self._pause(job_id, cancel, resumes, sign_in)
             else:
                 self._end(job_id, "failed", error.code, error.message)
+
+    def _expired(self) -> bool:
+        """One sign-in check. False unless it says the sign-in expired, also if it fails."""
+        try:
+            return self._check() == "expired"
+        except Exception as exc:  # noqa: BLE001 - the job's own error must still be recorded
+            log.error("The sign-in check failed (%s).", type(exc).__name__)
+            return False
 
     def _download_job(self, job: dict, cancel: threading.Event) -> None:
         job_id, slug = job["id"], job["slug"]
@@ -308,9 +429,14 @@ class JobManager:
         if cancel.is_set():
             self._end(job_id, self._stopped_state())
             return
+        # The engine gives up quietly on refused requests: an expiry during the crawl looks
+        # like a partly read course.
+        if partial.is_set() and self._check() == "expired":
+            raise AuthExpired("Your Coursera session has expired.")
         root = os.path.realpath(self.download_dir)
         rel = {t.path: os.path.relpath(t.path, root).replace(os.sep, "/") for t in tasks}
         with db.transaction(self.db_path) as conn:
+            conn.execute("DELETE FROM items WHERE job_id = ?", (job_id,))  # from before a pause
             conn.executemany(
                 "INSERT INTO items (job_id, url_hash, rel_path, kind) VALUES (?, ?, ?, ?)",
                 [(job_id, t.url_id or url_id(t.url), rel[t.path], t.kind) for t in tasks],
@@ -363,6 +489,13 @@ class JobManager:
         )
         state = summarize([{"status": r.status} for r in results])["state"]
         if state == "cancelled":
+            self._end(job_id, self._stopped_state())
+        elif any(r.error_code == AuthExpired.code for r in results) or (
+            (partial.is_set() or state == "done_with_errors") and self._check() == "expired"
+        ):
+            # The sign-in expired while fresh addresses were being asked for.
+            raise AuthExpired("Your Coursera session has expired.")
+        elif cancel.is_set():  # asked for while the sign-in was being checked
             self._end(job_id, self._stopped_state())
         elif partial.is_set():
             self._end(job_id, "done_with_errors", "partial_course",

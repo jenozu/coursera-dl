@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 import requests
+from dl_coursera import define
 from dl_coursera.define import (
     BadResponseException,
     CookiesExpiredException,
@@ -15,6 +16,7 @@ from coursera_app import engine
 from coursera_app.errors import (
     AuthExpired,
     BadResponse,
+    CourseAccessDenied,
     CourseNotFound,
     DiskError,
     EngineError,
@@ -22,6 +24,8 @@ from coursera_app.errors import (
     NetworkError,
     RateLimited,
 )
+from coursera_app.services import auth_service
+from tests.fake_coursera import SLUG
 
 pytestmark = pytest.mark.unit
 
@@ -151,6 +155,7 @@ def test_crawl_and_gather_raises_typed_error_not_wrapper(monkeypatch, tmp_path, 
         raise CookiesExpiredException()
 
     _patch_engine(monkeypatch, crawl)
+    monkeypatch.setattr(auth_service, "check_cookies", lambda c: "expired")
     with pytest.raises(AuthExpired) as info:
         engine.crawl_and_gather(cookies=cookies, slug="c", output_dir=str(tmp_path))
     assert "fake-token" not in str(info.value)
@@ -193,3 +198,116 @@ def test_only_engine_imports_dl_coursera():
     for f in APP.rglob("*.py"):
         if f.name != "engine.py":
             assert not _imports(f) & {"dl_coursera", "dl_coursera_run"}, f.name
+
+
+# roadmap 3.2: our own check is authoritative
+
+
+def _gather(tmp_path, cookies, slug=SLUG):
+    return engine.crawl_and_gather(cookies=cookies, slug=slug, output_dir=str(tmp_path / "dl"))
+
+
+def _no_cookie_file_wording(error):
+    shown = f"{error} {error.to_dict()}".lower()
+    assert "cookies.txt" not in shown and "fake-token" not in shown
+
+
+def test_refused_probe_course_does_not_expire_the_session(
+    tmp_path, course_server, loopback_cookies
+):
+    """The engine's own probe course is refused; the course being downloaded is not."""
+    course_server.refused = {"C0"}
+    assert _gather(tmp_path, loopback_cookies)
+    assert not [p for p in course_server.paths("/api/") if "learning-how-to-learn" in p]
+
+
+def test_refused_course_with_a_valid_sign_in_is_not_expired(
+    tmp_path, course_server, loopback_cookies
+):
+    course_server.refused = {"C1"}
+    with pytest.raises(CourseAccessDenied) as info:
+        _gather(tmp_path, loopback_cookies)
+    _no_cookie_file_wording(info.value)
+
+
+def test_refused_course_with_an_expired_sign_in_is_expired(
+    tmp_path, course_server, loopback_cookies
+):
+    course_server.refused = {"C1"}
+    course_server.faults["/memberships"] = [{"status": 401}]
+    with pytest.raises(AuthExpired) as info:
+        _gather(tmp_path, loopback_cookies)
+    assert info.value.hint == "Sign in to coursera.org in your browser, then reconnect."
+    _no_cookie_file_wording(info.value)
+
+
+@pytest.mark.parametrize("failure", [CookiesExpiredException(), _http_error(403)])
+def test_engine_refusal_is_overruled_by_a_valid_check(monkeypatch, tmp_path, cookies, failure):
+    def crawl(c, s, o):
+        raise failure
+
+    _patch_engine(monkeypatch, crawl)
+    monkeypatch.setattr(auth_service, "check_cookies", lambda c: "valid")
+    with pytest.raises(CourseAccessDenied):
+        engine.crawl_and_gather(cookies=cookies, slug="c", output_dir=str(tmp_path))
+
+
+@pytest.mark.parametrize(
+    ("result", "expected"), [("expired", AuthExpired), ("network_error", NetworkError)]
+)
+def test_engine_refusal_is_expiry_only_if_the_check_says_so(
+    monkeypatch, tmp_path, cookies, result, expected
+):
+    def crawl(c, s, o):
+        raise CookiesExpiredException()
+
+    _patch_engine(monkeypatch, crawl)
+    monkeypatch.setattr(auth_service, "check_cookies", lambda c: result)
+    with pytest.raises(expected) as info:
+        engine.crawl_and_gather(cookies=cookies, slug="c", output_dir=str(tmp_path))
+    _no_cookie_file_wording(info.value)
+
+
+def test_specialization_probe_uses_an_enrolled_course_of_it(
+    tmp_path, course_server, loopback_cookies
+):
+    course_server.specializations["sample-spec"] = ["not-enrolled", SLUG]
+    course_server.refused = {"C0"}
+    assert _gather(tmp_path, loopback_cookies, slug="sample-spec")
+    lookups = [p for p in course_server.paths("/api/onDemandCourses.v1")]
+    assert f"slug={SLUG}&" in lookups[0]  # the probe, before the crawl itself
+    assert not [p for p in lookups if "learning-how-to-learn" in p]
+
+
+def test_specialization_keeps_a_course_that_is_also_the_probe_course(
+    tmp_path, course_server, loopback_cookies
+):
+    course_server.specializations["sample-spec"] = [SLUG, "learning-how-to-learn"]
+    partial = []
+    engine.crawl_and_gather(
+        cookies=loopback_cookies, slug="sample-spec", output_dir=str(tmp_path / "dl"),
+        on_partial=lambda: partial.append(True),
+    )
+    assert not partial
+    assert [p for p in course_server.paths("/api/") if "slug=learning-how-to-learn&" in p]
+    assert len(course_server.paths("/memberships")) == 1
+
+
+def test_probe_is_left_alone_until_the_course_has_been_looked_up(monkeypatch):
+    """Nothing is known about the download yet, so there is nothing to point the probe at."""
+    sent = []
+    monkeypatch.setattr(requests.Session, "request", lambda self, m, url, **kw: sent.append(url))
+    monkeypatch.setattr(engine._crawl_context, "slug", "some-specialization", raising=False)
+    monkeypatch.setattr(engine._crawl_context, "probe_pending", True, raising=False)
+    engine._EngineSession().get(define.URL_COURSE_1(define.COURSE_0))
+    assert sent == [define.URL_COURSE_1(define.COURSE_0)]
+
+
+def test_failed_specialization_lookup_surfaces_its_own_error(
+    tmp_path, course_server, loopback_cookies
+):
+    course_server.specializations["sample-spec"] = ["learning-how-to-learn", SLUG]
+    course_server.refused = {"C0"}
+    course_server.faults["/memberships"] = [{"status": 503}]
+    with pytest.raises(NetworkError):
+        _gather(tmp_path, loopback_cookies, slug="sample-spec")

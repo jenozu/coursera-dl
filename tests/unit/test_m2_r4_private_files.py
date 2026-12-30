@@ -170,3 +170,20 @@ def test_unverifiable_permissions_fail_closed(shared, tmp_path, monkeypatch, sea
     monkeypatch.setattr(winsec, seam, broken)
     _assert_refused(tmp_path)
     assert not list(shared.glob(f"{tmpstore.PREFIX}*"))  # no cookie or lock file left
+
+
+@windows
+def test_scratch_folder_and_its_files_stay_private(shared):
+    """The engine writes signed URLs there; it inherits the access list of the private folder."""
+    with tmpstore.staging(str(shared)) as long_form:
+        scratch = long_form.removeprefix("\\\\?\\")
+        inside = os.path.join(scratch, "crawl.pkl")
+        with open(inside, "w", encoding="utf-8") as fh:
+            fh.write(SECRET)
+        me = _me()
+        _assert_private(shared)
+        for path in (scratch, inside):
+            sids, _ = _acl(path)  # inherited entries, so inheritance stays on here
+            assert me in sids
+            assert sids <= {me, winsec.SYSTEM, winsec.ADMINISTRATORS}
+    assert not os.path.exists(scratch)

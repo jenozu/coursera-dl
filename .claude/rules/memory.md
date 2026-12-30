@@ -19,9 +19,11 @@ Never update it per task.
 ---
 
 ## Now (overwrite each time, max 6 lines)
-- M3 accepted 2026-12-30 (PR #6, merge 963f6ad). M4 not started; `tasks.py next` = 21. Prompt: docs/prompts/M4_IMPLEMENTATION_PROMPT.md.
+- M4 implemented on phase-4, NOT accepted or ticked: awaiting independent verification (docs/reports/M4_IMPLEMENTATION.md).
+- Owner must accept Pillow CVE-2026-137940 again in writing (task 48 stays open); recheck at 39.1 (release).
+- M3 accepted 2026-12-30 (PR #6). M5 not begun; do not start it before M4 is accepted.
 - M5 is not accepted until tasks 42 (no-lock filesystems) and 43 (crawl deadline) are done (gate 45).
-- Pillow CVE-2026-137940 accepted for continued development only: recheck at task 48 (M4) and 39.1 (release).
+- M5 must build the queue with JobManager.for_session(store) (reconnect resumes paused jobs).
 - Manual checks NOT YET PERFORMED: 4 M1 + 2 M2 + 3 M3 (.taskmaster/docs/manual-checks.md).
 
 ## Facts (stable, max 15 lines)
@@ -40,6 +42,7 @@ Never update it per task.
   haiku → sonnet → opus. Manual checks batched per phase.
 
 ## Learned / gotchas (max 15 lines, newest first)
+- dl_coursera probes a fixed course to test sign-in and makes that probe session first; engine._EngineSession redirects it.
 - merge_gate.py squashes and deletes the head branch; the owner wants regular merges and branches kept: open the PR and stop.
 - Engine writes scratch trees deeper than MAX_PATH: tmpstore.long_path. CI Windows has long paths on, so it proves little.
 - CI uses default pull_request types: changing a PR's base starts no run, and there is no workflow_dispatch (close/reopen the PR to re-run).

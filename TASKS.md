@@ -3,7 +3,7 @@
 Generated from `.taskmaster/tasks/tasks.json` (the source of truth). Never edit by hand; regenerate with
 `python .taskmaster/render_tasks_md.py`.
 
-**Progress: 22/48 tasks done.**
+**Progress: 27/48 tasks done.**
 
 ## Phase 0 - Prep
 
@@ -88,19 +88,19 @@ Generated from `.taskmaster/tasks/tasks.json` (the source of truth). Never edit 
 
 ## Phase 4 - Auth hardening
 
-- [ ] **21. Typed session check (roadmap 3.1, M-2)** _(after 20)_\
+- [x] **21. Typed session check (roadmap 3.1, M-2)** _(after 20)_\
   check_session() returns valid | expired | network_error; run on connect, before each job, on demand, also for cached courses.\
   _Test:_ .venv/Scripts/python.exe -m pytest -q tests/unit/test_auth_service.py
-- [ ] **22. Drop dependence on the engine canary course (roadmap 3.2)** _(after 21)_\
+- [x] **22. Drop dependence on the engine canary course (roadmap 3.2)** _(after 21)_\
   Map engine CookiesExpiredException to AuthExpired with the app's own guidance (no cookies.txt mention).\
   _Test:_ .venv/Scripts/python.exe -m pytest -q tests/unit/test_auth_service.py tests/unit/test_engine_new.py
-- [ ] **23. Backend session lifecycle states (roadmap 3.5)** _(after 21)_\
+- [x] **23. Backend session lifecycle states (roadmap 3.5)** _(after 21)_\
   Expiry mid-queue marks remaining jobs paused:auth and they run after reconnect. UI part is in phase 6.\
   _Test:_ .venv/Scripts/python.exe -m pytest -q tests/unit/test_jobs_db.py tests/unit/test_auth_service.py
-- [ ] **24. Phase 4 gate: ruff and pytest pass** _(after 21, 22, 23)_\
+- [x] **24. Phase 4 gate: ruff and pytest pass** _(after 21, 22, 23)_\
   Free script gate before the phase PR.\
   _Test:_ python .taskmaster/run_checks.py run --only <id>
-- [ ] **48. Reassess the Pillow advisory before closing M4** _(after 21, 22, 23)_\
+- [x] **48. Reassess the Pillow advisory before closing M4** _(after 21, 22, 23)_\
   pillow 13.0.0, CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9, comes in only through streamlit (used by the legacy app). No fixed release on PyPI on 2026-12-30. Owner accepted it on 2026-12-30 for continued development only. Never suppress: no --ignore-vuln, keep the CI audit step.\
   _Test:_ .venv/Scripts/python.exe -m pip_audit -r requirements.txt output recorded; grep -rn ImageMath app.py coursera_app finds nothing
 

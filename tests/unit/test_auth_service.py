@@ -2,32 +2,119 @@ import pytest
 import requests
 import responses
 
+from coursera_app import engine, jobs
 from coursera_app.errors import AuthExpired, BadResponse, NetworkError, RateLimited
-from coursera_app.services.auth_service import fetch_course_slugs
+from coursera_app.services import auth_service
+from coursera_app.services.auth_service import SessionStore, check_session, fetch_course_slugs
+from tests.fake_coursera import SLUG
 
 pytestmark = pytest.mark.unit
 
 URL = "https://api.coursera.org/memberships-test"  # mocked, never contacted
 
 
-@pytest.mark.skip(reason="roadmap 3.1 (task 21)")
-def test_401_or_403_is_expired():
-    """check_session returns 'expired'."""
+@pytest.fixture
+def connected(monkeypatch):
+    """A connected store whose checks go to a mocked address."""
+    monkeypatch.setattr(auth_service, "MEMBERSHIPS_URL", URL)
+    store = SessionStore()
+    store._replace([{"name": "CAUTH", "value": "fake-token", "domain": ".coursera.org"}], "manual")
+    return store
 
 
-@pytest.mark.skip(reason="roadmap 3.1 (task 21)")
-def test_connection_error_is_network_error_not_expired():
+@responses.activate
+@pytest.mark.parametrize("status", [401, 403])
+def test_401_or_403_is_expired(connected, status):
+    responses.get(URL, status=status)
+    assert check_session(connected) == "expired"
+    assert len(responses.calls) == 1
+
+
+@responses.activate
+@pytest.mark.parametrize(
+    "failure", [requests.ConnectionError("down"), requests.ConnectTimeout(), requests.ReadTimeout()]
+)
+def test_connection_error_is_network_error_not_expired(connected, failure):
     """Audit M-2."""
+    responses.get(URL, body=failure)
+    assert check_session(connected) == "network_error"
 
 
-@pytest.mark.skip(reason="roadmap 3.1 (task 21)")
-def test_200_is_valid():
-    """check_session returns 'valid'."""
+@responses.activate
+@pytest.mark.parametrize("status", [302, 429, 500, 503])
+def test_other_statuses_say_nothing_about_the_sign_in(connected, status):
+    responses.get(URL, status=status, headers={"Location": "https://api.coursera.org/login"})
+    assert check_session(connected) == "network_error"
+    assert len(responses.calls) == 1  # redirects are not followed
 
 
-@pytest.mark.skip(reason="roadmap 3.1 (task 21)")
-def test_cached_course_still_triggers_session_check():
+@responses.activate
+@pytest.mark.parametrize("body", ['{"linked": {"courses.v1": []}}', "<html>unexpected</html>"])
+def test_200_is_valid(connected, body):
+    responses.get(URL, status=200, body=body)
+    assert check_session(connected) == "valid"
+    assert len(responses.calls) == 1
+
+
+@responses.activate
+def test_a_store_with_no_sign_in_is_expired_without_a_request():
+    assert check_session(SessionStore()) == "expired"
+    assert not responses.calls
+
+
+@responses.activate
+@pytest.mark.parametrize(("status", "expected"), [(200, "valid"), (401, "expired")])
+def test_connect_runs_the_check(monkeypatch, status, expected):
+    monkeypatch.setattr(auth_service, "MEMBERSHIPS_URL", URL)
+    responses.get(URL, status=status, json={"linked": {"courses.v1": []}})
+    store = SessionStore()
+    assert store.connect_manual("fake-token") == expected
+    assert store.last_check == expected and len(responses.calls) == 1
+
+
+@responses.activate
+def test_connect_from_browser_runs_the_check(monkeypatch):
+    from coursera_app import browser_auth
+
+    monkeypatch.setattr(auth_service, "MEMBERSHIPS_URL", URL)
+    monkeypatch.setattr(
+        browser_auth,
+        "read_coursera_cookies_from_browser",
+        lambda b: [{"name": "CAUTH", "value": "fake-token", "domain": ".coursera.org"}],
+    )
+    responses.get(URL, status=401)
+    assert SessionStore().connect_from_browser("firefox") == "expired"
+
+
+def test_a_check_of_a_replaced_sign_in_is_not_recorded(connected, monkeypatch):
+    def reconnect_meanwhile(cookies, **kw):
+        connected._replace([{"name": "CAUTH", "value": "new"}], "manual")
+        return "expired"
+
+    monkeypatch.setattr(auth_service, "check_cookies", reconnect_meanwhile)
+    check_session(connected)
+    assert connected.last_check is None
+
+
+def test_cached_course_still_triggers_session_check(
+    tmp_path, course_server, loopback_cookies
+):
     """Audit M-2: the engine's cache must not hide an expired session."""
+    manager = jobs.JobManager(
+        str(tmp_path / "data" / "app.db"),
+        cookies=lambda: loopback_cookies,
+        download_dir=str(tmp_path / "dl"),
+    )
+    try:
+        manager.start()
+        assert manager.wait(manager.submit(SLUG, ["video"])) == "done"
+        crawled = len(course_server.paths("/api/"))
+        assert len(course_server.paths("/memberships")) == 1
+        assert manager.wait(manager.submit(SLUG, ["video"])) == "done"
+        assert len(course_server.paths("/api/")) == crawled  # served from the cache
+        assert len(course_server.paths("/memberships")) == 2  # and still checked
+    finally:
+        assert manager.shutdown()
 
 
 def test_list_courses_success_against_fake_server(fake_coursera, loopback_cookies):
@@ -146,3 +233,99 @@ def test_list_courses_uses_store_cookies(fake_coursera, loopback_cookies):
     store._cookies = loopback_cookies  # connect_manual scopes to .coursera.org only
     slugs = list_courses(store, url=f"{fake_coursera.base_url}/memberships")
     assert slugs == ["sample-course-one", "sample-course-two"]
+
+
+# roadmap 3.5: states, and reconnecting a session that jobs follow
+
+
+@responses.activate
+def test_status_follows_the_session_and_holds_no_cookie(monkeypatch):
+    monkeypatch.setattr(auth_service, "MEMBERSHIPS_URL", URL)
+    for status in (200, 401):
+        responses.add(responses.GET, URL, status=status, json={"linked": {"courses.v1": []}})
+    store = SessionStore()
+    assert store.status() == {"state": "not_connected", "source": "", "last_check": None}
+    store.connect_manual("fake-token")
+    assert store.status() == {"state": "connected", "source": "manual", "last_check": "valid"}
+    assert check_session(store) == "expired"
+    assert store.status()["state"] == "expired" and "fake-token" not in str(store.status())
+    store.disconnect()
+    assert check_session(store) == "expired"
+    assert store.status()["state"] == "not_connected"
+
+
+@responses.activate
+def test_a_failed_reconnect_action_is_tried_again_at_the_next_valid_check(connected):
+    responses.get(URL, json={"linked": {"courses.v1": []}})
+    calls = []
+
+    def fails_once():
+        calls.append(1)
+        if len(calls) == 1:
+            raise OSError("database is locked")
+
+    connected.on_valid(fails_once)
+    assert check_session(connected) == "valid" and connected.status()["state"] == "connected"
+    assert check_session(connected) == "valid" and check_session(connected) == "valid"
+    assert len(calls) == 2  # retried once it failed, then left alone
+
+
+def test_paused_jobs_run_after_reconnecting_the_session(tmp_path, course_server, loopback_cookies):
+    """Real crawl, check and downloads against the fake server; nothing calls resume by hand."""
+    from coursera_app import browser_auth
+
+    store = SessionStore()
+    course_server.faults["/memberships"] = [{"status": 200}, {"status": 401}]
+    reader = pytest.MonkeyPatch()
+    reader.setattr(browser_auth, "read_coursera_cookies_from_browser", lambda b: loopback_cookies)
+    manager = None
+    try:
+        store.connect_from_browser("firefox")
+        manager = jobs.JobManager.for_session(
+            store, str(tmp_path / "data" / "app.db"), download_dir=str(tmp_path / "dl")
+        )
+        first = manager.submit(SLUG, ["video"])
+        second = manager.submit(SLUG, ["subtitle"])
+        manager.start()
+        assert manager.wait(first) == "queued" and manager.wait(second) == "queued"
+        assert [j["paused"] for j in manager.jobs()] == ["auth", "auth"]
+        assert store.status()["state"] == "expired"
+        assert not course_server.paths("/files/")
+
+        assert store.connect_from_browser("firefox") == "valid"
+        assert manager.wait(first) == "done" and manager.wait(second) == "done"
+        assert store.status()["state"] == "connected"
+    finally:
+        reader.undo()
+        if manager:
+            assert manager.shutdown()
+
+
+@pytest.mark.parametrize("new_check", ["valid", "network_error"])
+def test_a_job_failing_on_the_old_sign_in_leaves_the_new_one_alone(
+    tmp_path, monkeypatch, new_check
+):
+    monkeypatch.setattr(auth_service, "check_cookies", lambda c, **kw: results[0])
+    results, attempts = ["valid"], []
+    store = SessionStore()
+    store.connect_manual("old-token")
+
+    def gather(**kw):
+        attempts.append(1)
+        if len(attempts) == 1:
+            results[0] = new_check
+            store.connect_manual("new-token")  # while the crawl still holds the old cookies
+            raise AuthExpired("Your Coursera session has expired.")
+        return []
+
+    monkeypatch.setattr(engine, "crawl_and_gather", gather)
+    manager = jobs.JobManager.for_session(
+        store, str(tmp_path / "app.db"), download_dir=str(tmp_path / "dl")
+    )
+    try:
+        job = manager.submit(SLUG, ["video"])
+        manager.start()
+        assert manager.wait(job) == "done" and len(attempts) == 2
+        assert store.status()["state"] == "connected"
+    finally:
+        assert manager.shutdown()

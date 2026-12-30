@@ -4,6 +4,9 @@ Things only you can do. The agents queue them here and keep working instead of w
 Tick a box when it's done (`- [x]`). Each item: task id, exact steps, where to run them, what to send back (if anything).
 
 ## To do
+- [ ] **Task 48: Reassess the Pillow advisory before closing M4**: read `docs/evidence/m4/pillow-audit.md`. No fixed
+  release exists (2026-12-30). Accept CVE-2026-137940 again in writing (a comment on the M4 PR is enough), or say
+  to hold M4. M4 is not accepted without this.
 - [ ] At M7 cutover: switch the GitHub default branch back to `main` after merging `rebuild/fastapi` into it.
 - [ ] Do the 2 M2 eyes-on checks in `.taskmaster/docs/manual-checks.md` (course listing and one small download, Windows).
 - [ ] Do the 3 M3 eyes-on checks in `.taskmaster/docs/manual-checks.md` (Windows).

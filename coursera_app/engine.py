@@ -22,6 +22,7 @@ from pathlib import Path
 
 import dl_coursera_run
 import requests
+from dl_coursera import define
 from dl_coursera.define import (
     BadResponseException,
     CookiesExpiredException,
@@ -38,6 +39,7 @@ from coursera_app.errors import (
     AuthExpired,
     BadResponse,
     Cancelled,
+    CourseAccessDenied,
     CourseNotFound,
     DiskError,
     EngineError,
@@ -55,6 +57,7 @@ from coursera_app.security import (
     safe_file_path,
     sanitize_segment,
 )
+from coursera_app.services import auth_service
 
 log = logging.getLogger(__name__)
 
@@ -65,18 +68,58 @@ _crawl_context = threading.local()
 class _EngineSession(requests.Session):
     """The session dl_coursera crawls with: it always times out and stops once cancelled.
 
-    Its worker threads share it, so the cancel event is taken from the thread that creates it.
+    Before crawling, dl_coursera tests the sign-in against a fixed course that the user may not
+    be enrolled in (roadmap 3.2). Once it has looked up what is being downloaded, that test is
+    pointed at this course, or at a course of this specialization, instead. It makes the test
+    with the first session of a crawl; later sessions are left alone, because a specialization
+    may really contain that fixed course.
+
+    Its worker threads share it, so the cancel event, the course and the cookies are taken from
+    the thread that creates it.
     """
 
     def __init__(self) -> None:
         super().__init__()
         self.cancel = getattr(_crawl_context, "cancel", None)
+        # Only the first session of a crawl runs the sign-in test.
+        probing = getattr(_crawl_context, "probe_pending", False)
+        _crawl_context.probe_pending = False
+        self.slug = getattr(_crawl_context, "slug", None) if probing else None
+        self.signed_in_with = getattr(_crawl_context, "cookies", ())
+        self.probe_slug = None
 
     def request(self, method, url, **kwargs):
         if self.cancel is not None and self.cancel.is_set():
             raise requests.ConnectionError("cancelled")
+        if self.slug:
+            if url == define.URL_COURSE_1(self.slug):
+                self.probe_slug = self.slug
+            elif self.probe_slug and url == define.URL_COURSE_1(define.COURSE_0):
+                url = define.URL_COURSE_1(self.probe_slug)
         kwargs.setdefault("timeout", REQUEST_TIMEOUT)
-        return super().request(method, url, **kwargs)
+        response = super().request(method, url, **kwargs)
+        if self.slug and url == define.URL_SPEC(self.slug):
+            self.probe_slug = _specialization_course(response, self.signed_in_with)
+        return response
+
+
+def _specialization_course(response: requests.Response, cookies: Sequence[dict]) -> str | None:
+    """A course of the specialization in ``response``, an enrolled one if there is one.
+
+    None if the reply describes no specialization. A failed membership lookup raises, so that
+    a course picked by guess is never reported as refused.
+    """
+    try:
+        slugs = [str(c["slug"]) for c in response.json()["linked"]["courses.v1"]]
+    except (ValueError, KeyError, TypeError):
+        return None
+    if not slugs:
+        return None
+    try:
+        enrolled = set(auth_service.fetch_course_slugs(cookies, url=auth_service.MEMBERSHIPS_URL))
+    except BadResponse:
+        enrolled = set()  # HTTP 200 with an unreadable list: nothing to choose by
+    return next((s for s in slugs if s in enrolled), slugs[0])
 
 
 class _EngineRequests:
@@ -371,11 +414,31 @@ def _gather_locked(
             os.makedirs(os.path.join(staging, slug, ".cache"))
             watch = _PartialCrawl()
             logging.getLogger().addHandler(watch)
-            _crawl_context.cancel = cancel
+            _crawl_context.cancel, _crawl_context.slug = cancel, slug
+            _crawl_context.cookies, _crawl_context.probe_pending = cookies, True
             try:
                 course = _call_crawl(cookie_file, slug, staging)
+            except Exception as exc:
+                # Our own check decides whether the sign-in expired (roadmap 3.2). A refusal
+                # while it is valid is about this course, not the session, and a check that
+                # could not be made says nothing about the sign-in either.
+                refused = isinstance(map_engine_error(exc), AuthExpired)
+                cancelled = cancel is not None and cancel.is_set()
+                if refused and not cancelled:
+                    checked = auth_service.check_cookies(cookies)
+                    if checked == "valid":
+                        raise CourseAccessDenied(
+                            "Coursera refused access to this course, "
+                            "although your sign-in is valid."
+                        ) from exc
+                    if checked == "network_error":
+                        raise NetworkError(
+                            "Coursera refused a request and your sign-in could not be checked."
+                        ) from exc
+                raise
             finally:
-                _crawl_context.cancel = None
+                _crawl_context.cancel = _crawl_context.slug = None
+                _crawl_context.cookies, _crawl_context.probe_pending = (), False
                 logging.getLogger().removeHandler(watch)
                 if cancel is not None and cancel.is_set():
                     raise Cancelled("The crawl was cancelled.")

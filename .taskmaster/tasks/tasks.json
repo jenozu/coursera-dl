@@ -405,12 +405,12 @@
       {
         "title": "Typed session check (roadmap 3.1, M-2)",
         "description": "check_session() returns valid | expired | network_error; run on connect, before each job, on demand, also for cached courses.",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           20
         ],
-        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. File: services/auth_service.py.\n\n[2026-12-30T11:12:18-05:00] Carried into M4 from earlier reports: (a) 24-hour expiry given to session cookies (docs/reports/M2_R2_CORRECTIONS.md): decide with the session check; (b) Windows CI test for the scratch folder's access list (docs/evidence/m3-r1/finding-dispositions.md: add with M4 auth hardening).",
+        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. File: services/auth_service.py.\n\n[2026-12-30T11:12:18-05:00] Carried into M4 from earlier reports: (a) 24-hour expiry given to session cookies (docs/reports/M2_R2_CORRECTIONS.md): decide with the session check; (b) Windows CI test for the scratch folder's access list (docs/evidence/m3-r1/finding-dispositions.md: add with M4 auth hardening).\n\n[2026-12-30T13:16:47-05:00] plan: files services/auth_service.py, jobs.py, tests/unit/test_auth_service.py, tests/conftest.py. check_cookies() makes one memberships request: 401/403 or no usable CAUTH = expired; connection error, timeout, 429, 5xx, redirect = network_error; HTTP 200 = valid even if the course list is unreadable. check_session(store) records the result; connect_* run it; JobManager runs it before every job (default check built from the job cookies, so it cannot be left out by omission). On network_error the job proceeds: nothing is known, and Coursera still enforces the session. conftest gets a guard that refuses non-loopback requests, because connect now sends one.\n\n[2026-12-30T13:17:50-05:00] done: check_cookies/check_session in services/auth_service.py; connect_from_browser and connect_manual run the check and return its result; JobManager checks before every job, cached courses included. Carried items: (a) 24-hour stamp on session cookies KEPT: it exists only in the deleted temporary file, is rebuilt at each crawl, and the in-memory cookie the check uses stays a session cookie (test_m2_r2 asserts it); it cannot extend a sign-in, Coursera decides that. (b) Windows CI test for the scratch folder access list added to test_m2_r4_private_files.py; it cannot run on Linux, result to be read from CI. Residual: a trickling reply to the check is bounded per read only, like the crawl (task 43). conftest now refuses non-loopback requests in every test.",
         "testStrategy": ".venv/Scripts/python.exe -m pytest -q tests/unit/test_auth_service.py",
         "complexity": 4,
         "review": true,
@@ -421,12 +421,12 @@
       {
         "title": "Drop dependence on the engine canary course (roadmap 3.2)",
         "description": "Map engine CookiesExpiredException to AuthExpired with the app's own guidance (no cookies.txt mention).",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           21
         ],
-        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. ",
+        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first.\n\n[2026-12-30T13:17:58-05:00] plan: files engine.py, errors.py, tests/unit/test_engine_new.py, tests/fake_coursera.py. (1) _EngineSession asks the engine's sign-in probe about the course being downloaded instead of learning-how-to-learn (specializations keep the engine's probe). (2) When the engine or an HTTP 401/403 says the sign-in was refused, our own check decides: valid means a new course_access_denied error, never expired; expired or network_error keeps AuthExpired with the app's text. map_engine_error is already clean of cookies.txt.\n\n[2026-12-30T13:19:04-05:00] done: engine._EngineSession points the engine's sign-in probe at the course being downloaded (specializations keep the engine's probe); an engine or 401/403 refusal is overruled when check_cookies says valid (new error course_access_denied); map_engine_error text already had no cookies.txt. A partly read crawl with an expired check raises AuthExpired in JobManager. Mutation check: with the rewrite disabled, test_refused_probe_course_does_not_expire_the_session fails. Not verified live: whether Coursera really refuses the probe course to non-enrolled accounts.\n\n[2026-12-30T13:29:21-05:00] review fix: a specialization never triggered the course lookup, so it was still probed against the canary; the probe now uses a course of the specialization, an enrolled one if any (test with the fake server).",
         "testStrategy": ".venv/Scripts/python.exe -m pytest -q tests/unit/test_auth_service.py tests/unit/test_engine_new.py",
         "complexity": 3,
         "phase": 4,
@@ -436,12 +436,12 @@
       {
         "title": "Backend session lifecycle states (roadmap 3.5)",
         "description": "Expiry mid-queue marks remaining jobs paused:auth and they run after reconnect. UI part is in phase 6.",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           21
         ],
-        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. Files: jobs.py, services/download_service.py.",
+        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. Files: jobs.py, services/download_service.py.\n\n[2026-12-30T13:19:44-05:00] plan: files jobs.py, services/auth_service.py, tests/unit/test_jobs_db.py, tests/unit/test_auth_service.py. No schema change and no migration: a paused job stays status 'queued' with error_code 'paused_auth'; job() and jobs() add paused='auth'; the worker skips marked rows. Expiry (pre-check, crawl, partly read crawl, or re-gather during downloads) puts the running job and every waiting job on hold; unfinished items go back to queued. resume() clears the marks; JobManager.for_session(store) calls it when a reconnect checks valid. SessionStore.status(): not_connected, connected, expired. A resume that lands while a job is failing must not leave the queue stuck.\n\n[2026-12-30T13:24:15-05:00] done: queued + error_code paused_auth (no schema change), derived paused='auth', JobManager.resume() and for_session(), SessionStore.status(). Found and fixed in self-review: cancelling a paused job left its items queued. Tests: 390 passed, 17 skipped on Linux; job, auth and M3-R1 tests repeated 15 times before the cancel fix. M5 must build the manager with JobManager.for_session so that reconnect resumes by itself.\n\n[2026-12-30T13:29:21-05:00] review fixes: a failed resume is retried at the next valid check; a partly read address refresh with an expired sign-in pauses; a job failing on a replaced sign-in no longer marks the new one expired or pauses the queue; a pre-job check that resumes the queue no longer costs that job an extra attempt.",
         "testStrategy": ".venv/Scripts/python.exe -m pytest -q tests/unit/test_jobs_db.py tests/unit/test_auth_service.py",
         "complexity": 5,
         "review": true,
@@ -452,14 +452,14 @@
       {
         "title": "Phase 4 gate: ruff and pytest pass",
         "description": "Free script gate before the phase PR.",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           21,
           22,
           23
         ],
-        "details": "",
+        "details": "[2026-12-30T13:32:46-05:00] script check passed: 2 command(s), 21.5s, no model used\n\n[2026-12-30T13:37:51-05:00] after the gate passed, one more small fix (cancel during the post-download sign-in check) was made; ruff and the full suite were rerun by hand: 398 passed, 17 skipped on Linux.\n\n[2026-12-30T14:52:08-05:00] M4-R1: F1-F3 corrected; owner authorised a regular merge of PR #8.",
         "testStrategy": "python .taskmaster/run_checks.py run --only <id>",
         "complexity": 3,
         "runner": "script",
@@ -952,14 +952,14 @@
       {
         "title": "Reassess the Pillow advisory before closing M4",
         "description": "pillow 13.0.0, CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9, comes in only through streamlit (used by the legacy app). No fixed release on PyPI on 2026-12-30. Owner accepted it on 2026-12-30 for continued development only. Never suppress: no --ignore-vuln, keep the CI audit step.",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           21,
           22,
           23
         ],
-        "details": "Required before M4 is closed. Acceptance: (1) run pip_audit -r requirements.txt and check for a newer Pillow; record date, versions and output in the task log and the phase report; (2) if a fixed release exists, upgrade or constrain it in requirements.txt, with tests and CI green; (3) if none exists, the owner accepts it again in writing before M4 is accepted; (4) confirm coursera_app and app.py still do not use PIL.ImageMath.",
+        "details": "Required before M4 is closed. Acceptance: (1) run pip_audit -r requirements.txt and check for a newer Pillow; record date, versions and output in the task log and the phase report; (2) if a fixed release exists, upgrade or constrain it in requirements.txt, with tests and CI green; (3) if none exists, the owner accepts it again in writing before M4 is accepted; (4) confirm coursera_app and app.py still do not use PIL.ImageMath.\n\n[2026-12-30T13:27:23-05:00] 2026-12-30 13:24 -05:00: pip_audit -r requirements.txt: pillow 13.0.0 CVE-2026-137940, no fix version; 13.0.0 is the latest on PyPI; only streamlit requires it; no ImageMath use. Full output: docs/evidence/m4/pillow-audit.md. No change to requirements, nothing suppressed. OPEN: needs the owner's written acceptance before M4 is accepted.\n\n[2026-12-30T13:40:53-05:00] M4 report written (docs/reports/M4_IMPLEMENTATION.md). M4 not ticked; waiting for independent verification and the Pillow acceptance.\n\n[2026-12-30T14:52:08-05:00] Owner accepted CVE-2026-137940 for continued development (2026-12-30). Kept tracked: reassess at 39.1 before release; 13.1.0 was scheduled upstream for 2027-01-02.",
         "testStrategy": ".venv/Scripts/python.exe -m pip_audit -r requirements.txt output recorded; grep -rn ImageMath app.py coursera_app finds nothing",
         "complexity": 2,
         "phase": 4,
@@ -1009,7 +1009,7 @@
         }
       ],
       "created": "2026-11-16",
-      "updated": "2026-12-30T11:12:18-05:00",
+      "updated": "2026-12-30T14:52:08-05:00",
       "goal": "Reliable local download manager (FastAPI + plain HTML/JS, Windows, 127.0.0.1 only) for Coursera material the user's own account is enrolled in.",
       "non_goals": [
         "No bypassing Coursera auth, enrollment, paywalls or DRM",

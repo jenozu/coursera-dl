@@ -8,13 +8,17 @@ and reads ``linked["courses.v1"][*]["slug"]``.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+import logging
+import threading
+from collections.abc import Callable, Sequence
 from urllib.parse import urlsplit
 
 import requests
 
 from coursera_app import security
-from coursera_app.errors import AuthExpired, BadResponse, NetworkError, RateLimited
+from coursera_app.errors import AppError, AuthExpired, BadResponse, NetworkError, RateLimited
+
+log = logging.getLogger(__name__)
 
 MEMBERSHIPS_URL = (
     "https://api.coursera.org/api/memberships.v1"
@@ -33,21 +37,27 @@ class SessionStore:
     def __init__(self) -> None:
         self._cookies: list[dict] = []
         self.source: str = ""
+        self.last_check: str | None = None  # 'valid' | 'expired' | 'network_error'
+        self._generation = 0  # which sign-in a check belongs to
+        self._lock = threading.Lock()
+        self._listeners: list[Callable[[], object]] = []
 
     def __repr__(self) -> str:
         return f"SessionStore(source={self.source!r}, cookies={len(self._cookies)})"
 
-    def connect_from_browser(self, browser: str) -> None:
+    def connect_from_browser(self, browser: str) -> str:
+        """Read the browser's Coursera cookies and check them. Returns the check result."""
         from coursera_app.browser_auth import read_coursera_cookies_from_browser
 
         cookies = read_coursera_cookies_from_browser(browser)
         valid = [dict(c) for c in cookies if security.clean_cookie(c)]
         if not any(c["name"] == "CAUTH" and c.get("value") for c in valid):
             raise AuthExpired(f"No Coursera sign-in found in {browser}.")
-        self._cookies = valid
-        self.source = browser
+        self._replace(valid, browser)
+        return check_session(self)
 
-    def connect_manual(self, cauth: str) -> None:
+    def connect_manual(self, cauth: str) -> str:
+        """Use a pasted CAUTH value and check it. Returns the check result."""
         cauth = (cauth or "").strip()
         if not cauth:
             raise AuthExpired("A CAUTH value is required.")
@@ -55,12 +65,11 @@ class SessionStore:
                   "secure": True, "expires": 0}
         if not security.clean_cookie(cookie):
             raise AuthExpired("That CAUTH value contains characters a cookie cannot hold.")
-        self._cookies = [cookie]
-        self.source = "manual"
+        self._replace([cookie], "manual")
+        return check_session(self)
 
     def disconnect(self) -> None:
-        self._cookies = []
-        self.source = ""
+        self._replace([], "")
 
     def connected(self) -> bool:
         return bool(self._cookies)
@@ -70,12 +79,80 @@ class SessionStore:
         return [dict(c) for c in self._cookies]
 
     def status(self) -> dict:
-        raise NotImplementedError("roadmap 3.5")
+        """State for the header (roadmap 3.5). Holds no cookie value.
+
+        ``state`` is 'not_connected', 'connected' or 'expired'. ``last_check`` tells whether a
+        connected sign-in has been verified: it may be None or 'network_error'.
+        """
+        with self._lock:
+            if not self._cookies:
+                state = "not_connected"
+            else:
+                state = "expired" if self.last_check == "expired" else "connected"
+            return {"state": state, "source": self.source, "last_check": self.last_check}
+
+    def on_valid(self, callback: Callable[[], object]) -> None:
+        """Call ``callback`` when a check first finds the current sign-in valid."""
+        self._listeners.append(callback)
+
+    def generation(self) -> int:
+        """Changes with every connect and disconnect."""
+        return self._generation
+
+    def mark_expired(self, generation: int) -> None:
+        """Coursera refused this sign-in somewhere other than in a check."""
+        with self._lock:
+            if self._cookies and generation == self._generation:
+                self.last_check = "expired"
+
+    def _replace(self, cookies: list[dict], source: str) -> None:
+        with self._lock:
+            self._generation += 1
+            self._cookies, self.source, self.last_check = cookies, source, None
+
+    def _snapshot(self) -> tuple[int, list[dict]]:
+        with self._lock:
+            return self._generation, self.cookies()
+
+    def _record(self, result: str, generation: int) -> None:
+        with self._lock:
+            if generation != self._generation or not self._cookies:
+                return  # reconnected or disconnected while the check was running
+            previous, self.last_check = self.last_check, result
+        if result == "valid" and previous != "valid":
+            for callback in self._listeners:
+                try:
+                    callback()
+                except Exception as exc:  # noqa: BLE001 - a listener must not undo a sign-in
+                    log.error("A reconnect action failed (%s).", type(exc).__name__)
+                    with self._lock:
+                        if generation == self._generation and self.last_check == "valid":
+                            self.last_check = None  # so that the next valid check tries again
 
 
-def check_session(store: SessionStore) -> str:
-    """Return 'valid', 'expired' or 'network_error'. Network failures are never 'expired'."""
-    raise NotImplementedError("roadmap 3.1")
+def check_cookies(cookies: Sequence[dict], *, url: str | None = None) -> str:
+    """One authenticated request: 'valid', 'expired' or 'network_error' (roadmap 3.1).
+
+    Network failures are never 'expired'. Rate limiting and server errors say nothing about
+    the sign-in, so they are 'network_error' too.
+    """
+    try:
+        fetch_course_slugs(cookies, url=url or MEMBERSHIPS_URL)
+    except AuthExpired:
+        return "expired"
+    except BadResponse:
+        return "valid"  # HTTP 200: the sign-in was accepted, only the course list is unreadable
+    except AppError:
+        return "network_error"
+    return "valid"
+
+
+def check_session(store: SessionStore, *, url: str | None = None) -> str:
+    """Check the store's sign-in now and remember the result."""
+    generation, cookies = store._snapshot()
+    result = check_cookies(cookies, url=url)
+    store._record(result, generation)
+    return result
 
 
 def fetch_course_slugs(
