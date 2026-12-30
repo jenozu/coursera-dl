@@ -1,5 +1,8 @@
 # M3 implementation report: download engine
 
+> Superseded in part by [M3_R1_CORRECTIONS.md](M3_R1_CORRECTIONS.md): independent verification found 11 defects,
+> since corrected. The security assessment and limitations below describe `9afe412`.
+
 Branch `phase-3` from `44db33f590a7a653fc3492fd0220349b9db1f411`, PR to `rebuild/fastapi`. Not merged.
 
 ## How it was built

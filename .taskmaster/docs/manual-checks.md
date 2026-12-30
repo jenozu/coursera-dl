@@ -65,3 +65,9 @@ Status: NOT YET PERFORMED. CI runners have long paths enabled, so this is untest
 1. With a course that has long module and lesson titles, download readings or PDFs.
 Expected: no storage error; files appear under the course folder.
 
+
+### M3 - Two tabs on one course (2026-12-29)
+Status: NOT YET PERFORMED.
+1. On Windows, open the app in two browser tabs and start the same course in both, a few seconds apart.
+Expected: the second tab waits, then reports the files as skipped; all files open correctly. Then close the
+app during a download, start it again and repeat: it must not stay waiting.

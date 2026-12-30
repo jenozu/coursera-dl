@@ -19,10 +19,10 @@ Never update it per task.
 ---
 
 ## Now (overwrite each time, max 6 lines)
-- M3 built on `phase-3`, PR to rebuild/fastapi open. NOT merged: awaits independent review and owner approval.
-- Do not start M4, run merge_gate or tick M3 until the owner accepts. See docs/reports/M3_IMPLEMENTATION.md.
+- M3 + M3-R1 fixes on `phase-3`, PR #6 open. NOT merged: awaits independent re-check and owner approval.
+- Do not start M4, run merge_gate or tick M3 until the owner accepts. See docs/reports/M3_R1_CORRECTIONS.md.
 - Pillow CVE-2026-137940: no fixed release on PyPI at 2026-12-29 (13.0.0 is latest). Recheck before accepting M3.
-- Manual checks NOT YET PERFORMED: 4 M1 + 2 M2 + 2 M3 (.taskmaster/docs/manual-checks.md).
+- Manual checks NOT YET PERFORMED: 4 M1 + 2 M2 + 3 M3 (.taskmaster/docs/manual-checks.md).
 
 ## Facts (stable, max 15 lines)
 - Dev machine: Windows 11, PowerShell + Git Bash, Python 3.12 venv at .venv (fine since M2 removed coursera-dl).

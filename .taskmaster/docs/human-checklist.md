@@ -6,9 +6,9 @@ Tick a box when it's done (`- [x]`). Each item: task id, exact steps, where to r
 ## To do
 - [ ] At M7 cutover: switch the GitHub default branch back to `main` after merging `rebuild/fastapi` into it.
 - [ ] Do the 2 M2 eyes-on checks in `.taskmaster/docs/manual-checks.md` (course listing and one small download, Windows).
-- [ ] Have M3 independently verified (`docs/reports/M3_IMPLEMENTATION.md`, last section), then review and merge the
+- [ ] Have M3 independently verified (`docs/reports/M3_R1_CORRECTIONS.md`, last section), then review and merge the
   phase 3 PR into `rebuild/fastapi` yourself. No auto-merge.
-- [ ] Do the 2 M3 eyes-on checks in `.taskmaster/docs/manual-checks.md` (Windows).
+- [ ] Do the 3 M3 eyes-on checks in `.taskmaster/docs/manual-checks.md` (Windows).
 - [ ] Do the 4 deferred M1 eyes-on checks in `.taskmaster/docs/manual-checks.md` (Windows, no live course needed
   except where stated) and send back pass/fail per check.
 
