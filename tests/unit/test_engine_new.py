@@ -155,6 +155,7 @@ def test_crawl_and_gather_raises_typed_error_not_wrapper(monkeypatch, tmp_path, 
         raise CookiesExpiredException()
 
     _patch_engine(monkeypatch, crawl)
+    monkeypatch.setattr(auth_service, "check_cookies", lambda c: "expired")
     with pytest.raises(AuthExpired) as info:
         engine.crawl_and_gather(cookies=cookies, slug="c", output_dir=str(tmp_path))
     assert "fake-token" not in str(info.value)
@@ -251,16 +252,18 @@ def test_engine_refusal_is_overruled_by_a_valid_check(monkeypatch, tmp_path, coo
         engine.crawl_and_gather(cookies=cookies, slug="c", output_dir=str(tmp_path))
 
 
-@pytest.mark.parametrize("result", ["expired", "network_error"])
-def test_engine_refusal_stands_unless_the_check_disproves_it(
-    monkeypatch, tmp_path, cookies, result
+@pytest.mark.parametrize(
+    ("result", "expected"), [("expired", AuthExpired), ("network_error", NetworkError)]
+)
+def test_engine_refusal_is_expiry_only_if_the_check_says_so(
+    monkeypatch, tmp_path, cookies, result, expected
 ):
     def crawl(c, s, o):
         raise CookiesExpiredException()
 
     _patch_engine(monkeypatch, crawl)
     monkeypatch.setattr(auth_service, "check_cookies", lambda c: result)
-    with pytest.raises(AuthExpired) as info:
+    with pytest.raises(expected) as info:
         engine.crawl_and_gather(cookies=cookies, slug="c", output_dir=str(tmp_path))
     _no_cookie_file_wording(info.value)
 
@@ -298,3 +301,13 @@ def test_probe_is_left_alone_until_the_course_has_been_looked_up(monkeypatch):
     monkeypatch.setattr(engine._crawl_context, "probe_pending", True, raising=False)
     engine._EngineSession().get(define.URL_COURSE_1(define.COURSE_0))
     assert sent == [define.URL_COURSE_1(define.COURSE_0)]
+
+
+def test_failed_specialization_lookup_surfaces_its_own_error(
+    tmp_path, course_server, loopback_cookies
+):
+    course_server.specializations["sample-spec"] = ["learning-how-to-learn", SLUG]
+    course_server.refused = {"C0"}
+    course_server.faults["/memberships"] = [{"status": 503}]
+    with pytest.raises(NetworkError):
+        _gather(tmp_path, loopback_cookies, slug="sample-spec")

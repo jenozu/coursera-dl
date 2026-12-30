@@ -106,7 +106,8 @@ class _EngineSession(requests.Session):
 def _specialization_course(response: requests.Response, cookies: Sequence[dict]) -> str | None:
     """A course of the specialization in ``response``, an enrolled one if there is one.
 
-    None if the reply describes no specialization.
+    None if the reply describes no specialization. A failed membership lookup raises, so that
+    a course picked by guess is never reported as refused.
     """
     try:
         slugs = [str(c["slug"]) for c in response.json()["linked"]["courses.v1"]]
@@ -116,8 +117,8 @@ def _specialization_course(response: requests.Response, cookies: Sequence[dict])
         return None
     try:
         enrolled = set(auth_service.fetch_course_slugs(cookies, url=auth_service.MEMBERSHIPS_URL))
-    except AppError:
-        enrolled = set()
+    except BadResponse:
+        enrolled = set()  # HTTP 200 with an unreadable list: nothing to choose by
     return next((s for s in slugs if s in enrolled), slugs[0])
 
 
@@ -419,13 +420,21 @@ def _gather_locked(
                 course = _call_crawl(cookie_file, slug, staging)
             except Exception as exc:
                 # Our own check decides whether the sign-in expired (roadmap 3.2). A refusal
-                # while it is valid is about this course, not the session.
+                # while it is valid is about this course, not the session, and a check that
+                # could not be made says nothing about the sign-in either.
                 refused = isinstance(map_engine_error(exc), AuthExpired)
                 cancelled = cancel is not None and cancel.is_set()
-                if refused and not cancelled and auth_service.check_cookies(cookies) == "valid":
-                    raise CourseAccessDenied(
-                        "Coursera refused access to this course, although your sign-in is valid."
-                    ) from exc
+                if refused and not cancelled:
+                    checked = auth_service.check_cookies(cookies)
+                    if checked == "valid":
+                        raise CourseAccessDenied(
+                            "Coursera refused access to this course, "
+                            "although your sign-in is valid."
+                        ) from exc
+                    if checked == "network_error":
+                        raise NetworkError(
+                            "Coursera refused a request and your sign-in could not be checked."
+                        ) from exc
                 raise
             finally:
                 _crawl_context.cancel = _crawl_context.slug = None

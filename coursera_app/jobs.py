@@ -385,12 +385,24 @@ class JobManager:
             error = engine.map_engine_error(exc)
             if not isinstance(exc, AppError):
                 log.error("Job %s failed (%s).", job_id, type(exc).__name__)
+            # An expiry can surface as some other failure, so ask once before blaming the job.
+            expired = isinstance(error, AuthExpired) or (
+                not cancel.is_set() and self._expired()
+            )
             if cancel.is_set():
                 self._end(job_id, self._stopped_state())
-            elif isinstance(error, AuthExpired):
+            elif expired:
                 self._pause(job_id, cancel, resumes, sign_in)
             else:
                 self._end(job_id, "failed", error.code, error.message)
+
+    def _expired(self) -> bool:
+        """One sign-in check. False unless it says the sign-in expired, also if it fails."""
+        try:
+            return self._check() == "expired"
+        except Exception as exc:  # noqa: BLE001 - the job's own error must still be recorded
+            log.error("The sign-in check failed (%s).", type(exc).__name__)
+            return False
 
     def _download_job(self, job: dict, cancel: threading.Event) -> None:
         job_id, slug = job["id"], job["slug"]

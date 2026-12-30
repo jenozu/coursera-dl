@@ -16,3 +16,5 @@ Ideas that are not part of the current plan. Append only; review at milestone en
 2026-12-29: dl_coursera crawl has no request timeouts and cannot be cancelled mid-crawl (found in M3)
 2026-12-29: dl_coursera 1.0.1 does not list notebook items (M3); evaluate 1.1.0 separately
 - 2026-12-30: still deferred, not yet tasks: job-wide back-off on repeated 429 (roadmap 4.6); fsync before rename; long paths on Windows without long-path support; hostile shared download folders; legacy handlers showing exception text (leaves with M7). See docs/reports/M3_ACCEPTANCE.md.
+- 2026-12-30: M4 verification F4: add to the M8 live list: does Coursera ever refuse a course's references while serving its materials (audit, pre-enrolled, completed)?
+- 2026-12-30: M4 verification F6: an unreadable HTTP 200 (captive portal) resumes paused jobs; watch in practical testing.

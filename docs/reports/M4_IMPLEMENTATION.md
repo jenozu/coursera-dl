@@ -97,3 +97,18 @@ the owner accepts the advisory again in writing.
    `_download_job` in `jobs.py` (races), and `SessionStore` generations in `auth_service.py`.
 4. Confirm no cookie, CAUTH value or signed query string reaches logs, the database or an API result.
 5. `aa924d6` has had no review.
+
+## M4-R1 corrections (2026-12-30)
+Findings F1, F2 and F3 of `M4_INDEPENDENT_VERIFICATION.md` (branch `review/m4-verification`) are corrected.
+- **F1:** an engine refusal is `auth_expired` only if the confirming check says `expired`; an unreachable check is
+  `network` and leaves the session and queue alone.
+- **F2:** any other job failure asks the check once and pauses the queue if the sign-in expired.
+- **F3:** a failed specialization membership lookup raises its own error instead of probing a guessed course.
+
+Targeted check: the verifier's reproductions for F1-F3 now XPASS (their strict markers fail); F5 and F7 still
+XFAIL as expected. Ruff clean; 401 passed, 17 skipped on Linux with Python 3.11 and 3.12.
+
+**Pillow (task 48):** on 2026-12-30 the owner accepted CVE-2026-137940 for continued development. Reassess before
+final release (task 39.1).
+
+**Carried forward:** F4 (live check, M8), F5 and F7 (handled with the M5 cancel API), F6 (practical testing).
