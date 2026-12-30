@@ -959,7 +959,7 @@
           22,
           23
         ],
-        "details": "Required before M4 is closed. Acceptance: (1) run pip_audit -r requirements.txt and check for a newer Pillow; record date, versions and output in the task log and the phase report; (2) if a fixed release exists, upgrade or constrain it in requirements.txt, with tests and CI green; (3) if none exists, the owner accepts it again in writing before M4 is accepted; (4) confirm coursera_app and app.py still do not use PIL.ImageMath.\n\n[2026-12-30T13:27:23-05:00] 2026-12-30 13:24 -05:00: pip_audit -r requirements.txt: pillow 13.0.0 CVE-2026-137940, no fix version; 13.0.0 is the latest on PyPI; only streamlit requires it; no ImageMath use. Full output: docs/evidence/m4/pillow-audit.md. No change to requirements, nothing suppressed. OPEN: needs the owner's written acceptance before M4 is accepted.",
+        "details": "Required before M4 is closed. Acceptance: (1) run pip_audit -r requirements.txt and check for a newer Pillow; record date, versions and output in the task log and the phase report; (2) if a fixed release exists, upgrade or constrain it in requirements.txt, with tests and CI green; (3) if none exists, the owner accepts it again in writing before M4 is accepted; (4) confirm coursera_app and app.py still do not use PIL.ImageMath.\n\n[2026-12-30T13:27:23-05:00] 2026-12-30 13:24 -05:00: pip_audit -r requirements.txt: pillow 13.0.0 CVE-2026-137940, no fix version; 13.0.0 is the latest on PyPI; only streamlit requires it; no ImageMath use. Full output: docs/evidence/m4/pillow-audit.md. No change to requirements, nothing suppressed. OPEN: needs the owner's written acceptance before M4 is accepted.\n\n[2026-12-30T13:40:53-05:00] M4 report written (docs/reports/M4_IMPLEMENTATION.md). M4 not ticked; waiting for independent verification and the Pillow acceptance.",
         "testStrategy": ".venv/Scripts/python.exe -m pip_audit -r requirements.txt output recorded; grep -rn ImageMath app.py coursera_app finds nothing",
         "complexity": 2,
         "phase": 4,
@@ -1009,7 +1009,7 @@
         }
       ],
       "created": "2026-11-16",
-      "updated": "2026-12-30T13:37:51-05:00",
+      "updated": "2026-12-30T13:40:53-05:00",
       "goal": "Reliable local download manager (FastAPI + plain HTML/JS, Windows, 127.0.0.1 only) for Coursera material the user's own account is enrolled in.",
       "non_goals": [
         "No bypassing Coursera auth, enrollment, paywalls or DRM",
