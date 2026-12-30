@@ -16,7 +16,7 @@ import shutil
 import socket
 import threading
 import time
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -290,13 +290,15 @@ def crawl_and_gather(
     tmp_dir: str | None = None,
     reading: bool = True,
     max_age: float = cache.MAX_AGE_SECONDS,
+    on_partial: Callable[[], None] | None = None,
 ) -> list[Task]:
     """Return the download tasks for a course and, if ``reading``, write its reading pages.
 
     A fresh enough JSON cache is used unless ``refresh``. Otherwise the engine crawls into a new
     private folder, so it never loads a pickle from the download folder, and what it writes there
     is copied out through our path rules. Temporary files are deleted in every outcome. Every
-    failure leaves as a typed AppError.
+    failure leaves as a typed AppError. ``on_partial`` is called if the engine gave up on part
+    of the course, so the returned list is incomplete.
     """
     cookie_file = None
     try:
@@ -330,6 +332,8 @@ def crawl_and_gather(
             pages = _copy_pages(staging, slug, output_dir, seen) if reading else []
         if watch.seen:
             log.warning("Part of the course could not be read; its structure is not cached.")
+            if on_partial:
+                on_partial()
         else:
             records = [
                 {"rel": _rel(output_dir, t.path), "url": cache.storable_url(t.url), "id": t.url_id}

@@ -157,6 +157,17 @@ def _claim(lock: str) -> tuple[bool, int | None]:
     return False, None
 
 
+def long_path(path: str) -> str:
+    """On Windows, the form of ``path`` that is not limited to 260 characters.
+
+    The engine builds deep trees from course titles under the scratch folder, before our path
+    shortening applies.
+    """
+    if os.name != "nt" or path.startswith("\\\\?\\"):
+        return path
+    return "\\\\?\\" + os.path.abspath(path)
+
+
 @contextlib.contextmanager
 def staging(directory: str):
     """A private scratch folder for one crawl, removed afterwards.
@@ -171,7 +182,7 @@ def staging(directory: str):
         if not _try_lock(lock_fd):
             raise StorageError("Could not lock a temporary file.")
         os.mkdir(path)  # inside the owner-only parent; Windows children inherit its access list
-        yield path
+        yield long_path(path)
     finally:
         gone = _remove_tree(path)
         os.close(lock_fd)
@@ -181,7 +192,7 @@ def staging(directory: str):
 
 
 def _remove_tree(path: str) -> bool:
-    shutil.rmtree(path, ignore_errors=True)
+    shutil.rmtree(long_path(path), ignore_errors=True)
     if os.path.exists(path):
         log.warning("Could not delete a temporary folder; it will be retried at next start.")
         return False

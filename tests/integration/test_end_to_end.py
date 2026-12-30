@@ -7,6 +7,7 @@ import time
 
 import pytest
 
+from coursera_app.download_engine import download_course
 from coursera_app.jobs import JobManager
 from tests.fake_coursera import SLUG
 
@@ -78,7 +79,11 @@ def test_cancel_restart_resume_and_expired_addresses(tmp_path, course_server, lo
         _verify(tmp_path, course_server, manager.items(retry))
     finally:
         assert manager.shutdown()
-    assert any(h.get("Range") for p, h in course_server.requests if "intro.mp4" in p)
+    assert any(
+        h.get("Range")
+        for p, h in course_server.requests
+        if "intro.mp4" in p and "Signature=rotated" in p
+    )
 
 
 def test_cached_unsigned_address_expires_and_is_gathered_again(
@@ -108,5 +113,29 @@ def test_permanent_failure_is_reported_and_others_complete(
             "video": "done",
             "subtitle": "failed",
         }
+    finally:
+        assert manager.shutdown()
+
+
+def test_partly_unreadable_course_is_never_reported_as_complete(
+    tmp_path, course_server, loopback_cookies
+):
+    route = "/api/onDemandLectureVideos.v1/C1~Intro"
+    course_server.faults[route] = [{"status": 500}] * 3
+    manager = _manager(tmp_path, loopback_cookies)
+    try:
+        job = manager.submit(SLUG, ["video"])
+        assert manager.wait(job) == "done_with_errors"
+        assert manager.job(job)["error_code"] == "partial_course"
+        course_server.faults[route] = [{"status": 500}] * 3
+        legacy = download_course(
+            cookies=loopback_cookies,
+            course_slug=SLUG,
+            output_dir=str(tmp_path / "legacy"),
+            selected_types=["video"],
+        )
+        assert legacy["failed"] == 1
+        retry = manager.retry_failed(job)
+        assert manager.wait(retry) == "done" and len(manager.items(retry)) == 1
     finally:
         assert manager.shutdown()

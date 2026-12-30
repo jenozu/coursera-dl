@@ -29,7 +29,9 @@ _CHUNK = 64 * 1024
 _RETRY_STATUS = {408, 425, 429}  # plus every 5xx; anything else is permanent
 MAX_DELAY = 30.0
 MAX_RETRY_AFTER = 300.0  # a longer wait fails the item instead of retrying early
-_SIGNING = re.compile(r"(?i)^(expires|signature|key-pair-id|policy|hmac|token|x-amz-.*|x-goog-.*)$")
+_SIGNING = re.compile(
+    r"(?i)^(expires|expiry|signature|key-pair-id|policy|hmac|token|x-amz-.*|x-goog-.*)$"
+)
 _CONTENT_RANGE = re.compile(r"bytes (\d+)-(\d+)/(\d+)")
 
 
@@ -40,6 +42,7 @@ class ItemResult:
     error_code: str | None = None
     bytes_done: int = 0
     attempts: int = 0
+    mismatch: bool = False  # an existing file is known to differ from the server's object
 
 
 ProgressCb = Callable[[str, int, int | None], None]  # path, bytes_done, bytes_total
@@ -131,6 +134,7 @@ class _Fetch:
         self.meta = path + ".part.json"
         self.spare = path + ".part.new"  # a full reply while an older partial file is kept
         self.ident = url_id(url)
+        self.mismatch = False
 
     def drop_partial(self) -> None:
         for p in (self.part, self.meta, self.spare):
@@ -153,11 +157,12 @@ class _Fetch:
         )
         if resumable and offset == total:  # stopped between the last byte and the rename
             return self.promote(self.part, offset)
+        # Without a validator the object could change under us and be stitched to old bytes.
+        resumable = resumable and bool(meta.get("validator"))
         headers = {"Accept-Encoding": "identity"}
         if resumable:
             headers["Range"] = f"bytes={offset}-"
-            if meta.get("validator"):
-                headers["If-Range"] = meta["validator"]
+            headers["If-Range"] = meta["validator"]
         with requests.get(self.url, stream=True, timeout=self.timeout, headers=headers) as r:
             status = r.status_code
             if status == 206 and resumable:
@@ -186,6 +191,7 @@ class _Fetch:
             or int(match[2]) != total - 1
             or int(match[3]) != total
             or r.headers.get("Content-Encoding")
+            or _validator(r.headers) not in (None, meta["validator"])
             or r.headers.get("Content-Length") not in (None, str(total - offset))
         ):
             # Nothing was written: the partial file is as it was. Start over next time.
@@ -211,9 +217,12 @@ class _Fetch:
         else:
             return ItemResult(self.path, "failed", "unverifiable_length")
         total = None if encoded else wire_total
-        if self.verify and total is not None and _size(self.path) == total:
-            self.drop_partial()
-            return ItemResult(self.path, "skipped", bytes_done=total)
+        existing = _size(self.path)
+        if self.verify and total is not None and existing:
+            if existing == total:
+                self.drop_partial()
+                return ItemResult(self.path, "skipped", bytes_done=total)
+            self.mismatch = True
         new_meta = {"id": self.ident, "total": total, "validator": _validator(r.headers)}
         # The server ignored our Range for the same object: keep what we have until the new
         # copy is complete or longer.
@@ -289,7 +298,7 @@ def download_one(
         backoff *= 0.5 + random.random() / 2  # noqa: S311 - jitter, not security
         try:
             result = fetch.attempt()
-            result.attempts = attempts
+            result.attempts, result.mismatch = attempts, fetch.mismatch
             return result
         except _Retry as exc:
             code = exc.code
@@ -301,9 +310,13 @@ def download_one(
         except requests.exceptions.ContentDecodingError:
             code, delay = "bad_response", backoff
         except requests.RequestException:  # malformed URL, redirect loop: retrying cannot help
-            return ItemResult(path, "failed", "network_error", attempts=attempts)
+            return ItemResult(
+                path, "failed", "network_error", attempts=attempts, mismatch=fetch.mismatch
+            )
         if attempts < max_attempts:
             cancel.wait(delay)
     if cancel.is_set():
         return ItemResult(path, "cancelled", bytes_done=_size(fetch.part), attempts=attempts)
-    return ItemResult(path, "failed", code, bytes_done=_size(fetch.part), attempts=attempts)
+    return ItemResult(
+        path, "failed", code, _size(fetch.part), attempts=attempts, mismatch=fetch.mismatch
+    )

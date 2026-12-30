@@ -94,6 +94,8 @@ def download_course(
         os.makedirs(output_dir, exist_ok=True)
     except OSError as exc:
         raise engine.map_engine_error(exc) from exc
+    partial = threading.Event()
+
     def gather(refresh: bool = False):
         return engine.crawl_and_gather(
             cookies=cookies,
@@ -101,6 +103,7 @@ def download_course(
             output_dir=output_dir,
             refresh=refresh,
             reading=_wants_reading(selected_types),
+            on_partial=partial.set,
         )
 
     tasks = gather()
@@ -118,12 +121,15 @@ def download_course(
         download=download_one,
     )
 
-    summary = summarize(
-        [
-            {"status": r.status, "file": os.path.basename(r.path), "reason": r.error_code}
-            for r in results
-        ]
-    )
+    items = [
+        {"status": r.status, "file": os.path.basename(r.path), "reason": r.error_code}
+        for r in results
+    ]
+    if partial.is_set():
+        items.append(
+            {"status": "failed", "file": "(course structure)", "reason": "partly_unreadable"}
+        )
+    summary = summarize(items)
     return {
         "course_slug": course_slug,
         "total_tasks": len(tasks),

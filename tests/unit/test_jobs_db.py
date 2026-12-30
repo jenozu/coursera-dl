@@ -1,4 +1,5 @@
 import errno
+import sqlite3
 import threading
 import time
 
@@ -291,3 +292,32 @@ def test_bad_submissions_are_refused(env, slug, types, error):
     with pytest.raises(error):
         m.submit(slug, types)
     assert m.jobs() == []
+
+
+def test_file_known_to_be_truncated_is_reported_failed(env):
+    target = env.tmp / "dl" / "c" / "a.mp4"
+    target.parent.mkdir(parents=True)
+    target.write_bytes(b"x" * 10)
+    env.server.faults["/files/a.mp4"] = [{"drop": 100_000}] + [{"status": 500}] * 3
+    m = env.manager(download=lambda u, p, **kw: download_one(u, p, base_delay=0.01, **kw))
+    m.start()
+    job = m.submit("c", ["video"])
+    assert m.wait(job) == "done_with_errors"
+    assert m.items(job)[0]["status"] == "failed"
+
+
+def test_lost_final_write_does_not_block_the_queue(env, monkeypatch):
+    end = jobs.JobManager._end
+    failures = [sqlite3.OperationalError("disk I/O error") for _ in range(2)]
+
+    def flaky(self, *args, **kw):
+        if failures:
+            raise failures.pop()
+        return end(self, *args, **kw)
+
+    monkeypatch.setattr(jobs.JobManager, "_end", flaky)
+    m = env.manager()
+    first, second, other = (m.submit(s, ["video"]) for s in ("c", "c", "d"))
+    m.start()
+    assert m.wait(other) == "done"
+    assert [m.job(j)["status"] for j in (first, second)] == ["interrupted", "done"]

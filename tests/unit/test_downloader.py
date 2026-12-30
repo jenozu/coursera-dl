@@ -253,3 +253,23 @@ def test_url_id_ignores_signatures_and_credentials_only():
     base = url_id("https://h/a.mp4?Expires=1&Signature=s&Key-Pair-Id=k")
     assert base == url_id("https://user:pw@h/a.mp4?Expires=2&Signature=t&Key-Pair-Id=k")
     assert url_id("https://h/a?id=1") != url_id("https://h/a?id=2")
+    subtitle = "https://h/api/subtitleAssetProxy.v1/x?expiry={}&hmac={}"
+    assert url_id(subtitle.format(1, "a")) == url_id(subtitle.format(2, "b"))
+
+
+@pytest.mark.parametrize("kept", [100_000, 200_000])
+def test_partial_file_without_validator_is_not_resumed(srv, tmp_path, kept):
+    (tmp_path / "out.bin.part").write_bytes(b"A" * kept)
+    meta = f'{{"id": "{url_id(srv.base_url + ROUTE)}", "total": {len(BODY)}, "validator": null}}'
+    (tmp_path / "out.bin.part.json").write_text(meta)
+    assert _get(srv, tmp_path).status == "done"
+    assert _ranges(srv) == [None]
+    assert (tmp_path / "out.bin").read_bytes() == BODY
+
+
+def test_known_size_mismatch_is_carried_on_the_result(srv, tmp_path):
+    (tmp_path / "out.bin").write_bytes(b"x" * 10)
+    srv.faults[ROUTE] = [{"drop": 100_000}, {"status": 500}]
+    r = _get(srv, tmp_path, verify_existing=True, max_attempts=2)
+    assert r.status == "failed" and r.mismatch
+    assert (tmp_path / "out.bin").read_bytes() == b"x" * 10

@@ -194,3 +194,23 @@ def test_stale_scratch_folder_is_swept_but_a_live_one_is_not(tmp_path):
         assert tmpstore.sweep(str(directory)) == 1
         assert os.path.isdir(live) and not stale.exists()
     assert list(directory.iterdir()) == []
+
+
+def test_engine_can_write_very_deep_trees_in_the_scratch_folder(tmp_path, monkeypatch, cookies):
+    """On Windows the scratch tree exceeds 260 characters before our shortening applies."""
+    long = "x" * 110
+    slug = "c" * 100  # not shortened by the engine: the scratch path passes 260 on any machine
+    course = {
+        "type": "Course",
+        "slug": slug,
+        "references": [],
+        "modules": [{"slug": long, "lessons": [{"slug": long, "items": [{
+            "type": "Supplement", "slug": long, "name": "Deep",
+            "items": [{"type": "CML", "html": "<p>deep</p>", "assets": []}],
+        }]}]}],
+    }
+    monkeypatch.setattr(engine, "crawl", lambda c, s, o: course)
+    engine.crawl_and_gather(cookies=cookies, slug=slug, output_dir=str(tmp_path / "dl"))
+    pages = list((tmp_path / "dl").rglob("01@*.html"))
+    assert len(pages) == 1 and "deep" in pages[0].read_text(encoding="utf-8")
+    assert list((tmp_path / "cookie-tmp").iterdir()) == []

@@ -227,6 +227,8 @@ class JobManager:
         with self._mutex:
             if self._stop.is_set():
                 return None
+            # Only this thread runs jobs, so a row still "running" here lost its final write.
+            self._recover()
             with db.transaction(self.db_path) as conn:
                 row = conn.execute(
                     "SELECT * FROM jobs WHERE status = 'queued' ORDER BY id LIMIT 1"
@@ -274,6 +276,8 @@ class JobManager:
         job_id, slug = job["id"], job["slug"]
         types = json.loads(job["types_json"])
 
+        partial = threading.Event()
+
         def gather(refresh: bool = False):
             return engine.select(
                 engine.crawl_and_gather(
@@ -283,6 +287,7 @@ class JobManager:
                     refresh=refresh,
                     reading="reading" in types,
                     max_age=self._max_age,
+                    on_partial=partial.set,
                 ),
                 types,
             )
@@ -346,4 +351,10 @@ class JobManager:
             on_progress=on_progress,
         )
         state = summarize([{"status": r.status} for r in results])["state"]
-        self._end(job_id, self._stopped_state() if state == "cancelled" else state)
+        if state == "cancelled":
+            self._end(job_id, self._stopped_state())
+        elif partial.is_set():
+            self._end(job_id, "done_with_errors", "partial_course",
+                      "Part of the course could not be read. Retry to fetch the rest.")
+        else:
+            self._end(job_id, state)

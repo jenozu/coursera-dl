@@ -85,12 +85,14 @@ def run_downloads(
             else:
                 for i in stale:
                     if tasks[i].path in fresh:
+                        known_bad = results[i].mismatch
                         results[i] = run(fresh[tasks[i].path])
+                        results[i].mismatch |= known_bad
         # A file that was already there but could not be checked against the server is kept.
         for i, r in enumerate(results):
             path = tasks[i].path
             unchecked = manifest.size(path, tasks[i].url_id) is None
-            if r.status == "failed" and unchecked and _non_empty(path):
+            if r.status == "failed" and unchecked and not r.mismatch and _non_empty(path):
                 results[i] = ItemResult(path, "skipped", "unverified", attempts=r.attempts)
                 finish(tasks[i], results[i])
         return results
