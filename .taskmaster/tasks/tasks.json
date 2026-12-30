@@ -290,12 +290,12 @@
       {
         "title": "Job manager and SQLite schema (roadmap 2.5)",
         "description": "jobs.py worker thread with cancel Event and status transitions; db.py jobs/items/events; running jobs become interrupted at startup; one job per course.",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           14
         ],
-        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. Files: coursera_app/jobs.py, db.py, schema.sql.",
+        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. Files: coursera_app/jobs.py, db.py, schema.sql.\n\n[2026-12-29T19:28:07-05:00] testStrategy: pytest tests/unit/test_jobs_db.py -> 18 passed in 2.23s.",
         "testStrategy": ".venv/Scripts/python.exe -m pytest -q tests/unit/test_jobs_db.py",
         "complexity": 6,
         "review": true,
@@ -306,12 +306,12 @@
       {
         "title": "Cancel and cleanup (roadmap 4.3)",
         "description": "Cancel exits between chunks, leaves .part for resume, marks items cancelled, no threads left.",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           15
         ],
-        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. ",
+        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first.\n\n[2026-12-29T19:28:13-05:00] testStrategy: pytest tests/unit/test_jobs_db.py tests/unit/test_downloader.py -> 54 passed in 5.46s.",
         "testStrategy": ".venv/Scripts/python.exe -m pytest -q tests/unit/test_jobs_db.py tests/unit/test_downloader.py",
         "complexity": 4,
         "phase": 3,
@@ -871,7 +871,7 @@
         }
       ],
       "created": "2026-11-16",
-      "updated": "2026-12-29T19:28:04-05:00",
+      "updated": "2026-12-29T19:28:13-05:00",
       "goal": "Reliable local download manager (FastAPI + plain HTML/JS, Windows, 127.0.0.1 only) for Coursera material the user's own account is enrolled in.",
       "non_goals": [
         "No bypassing Coursera auth, enrollment, paywalls or DRM",

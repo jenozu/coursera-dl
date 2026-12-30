@@ -1,19 +1,293 @@
+import errno
+import threading
+import time
+
 import pytest
 
-pytestmark = [pytest.mark.unit, pytest.mark.skip(reason="roadmap 2.5 / 1.2")]
+from coursera_app import db, engine, jobs
+from coursera_app.downloader import download_one
+from coursera_app.errors import AuthExpired, InvalidSlug, StorageError
+from coursera_app.services.download_service import summarize
+
+pytestmark = pytest.mark.integration
 
 
-def test_job_moves_queued_crawling_downloading_done():
-    """Status transitions recorded in the database."""
+class Env:
+    """A job manager over a stubbed crawl; downloads go to the fake server."""
+
+    def __init__(self, tmp_path, server, monkeypatch):
+        self.tmp, self.server, self.managers = tmp_path, server, []
+        self.names = ["a.mp4", "b.mp4"]
+        for name in self.names:
+            server.files[name] = name.encode() * 100_000
+        monkeypatch.setattr(engine, "crawl", lambda c, s, o: {"slug": s})
+        monkeypatch.setattr(engine, "gather_dl_tasks", self.gather)
+        self.crawls = []
+
+    def gather(self, outdir, course):
+        self.crawls.append(course["slug"])
+        return [
+            {"url": f"{self.server.base_url}/files/{n}",
+             "filename": f"{outdir}/{course['slug']}/{n}"}
+            for n in self.names
+        ]
+
+    def manager(self, **kw):
+        kw.setdefault("cookies", lambda: [
+            {"name": "CAUTH", "value": "SECRET-CAUTH", "domain": ".coursera.org"}
+        ])
+        manager = jobs.JobManager(
+            str(self.tmp / "data" / "app.db"), download_dir=str(self.tmp / "dl"), **kw
+        )
+        self.managers.append(manager)
+        return manager
 
 
-def test_restart_marks_running_jobs_interrupted():
-    """A job left in 'downloading' becomes 'interrupted' on startup."""
+@pytest.fixture
+def env(tmp_path, fake_coursera, monkeypatch):
+    environment = Env(tmp_path, fake_coursera, monkeypatch)
+    yield environment
+    for manager in environment.managers:
+        manager.shutdown(5)
 
 
-def test_same_course_never_runs_twice_concurrently():
-    """Second job for the same slug waits."""
+def _wait_for(condition, timeout=10):
+    deadline = time.monotonic() + timeout
+    while not condition():
+        assert time.monotonic() < deadline, "timed out"
+        time.sleep(0.01)
 
 
-def test_summary_with_failed_item_is_done_with_errors():
-    """Never plain 'done' when any item failed (audit H-1)."""
+def test_job_moves_queued_crawling_downloading_done(env, monkeypatch):
+    seen = []
+    move = jobs.JobManager._move
+
+    def spy(self, conn, job_id, to, *args):
+        seen.append(to)
+        return move(self, conn, job_id, to, *args)
+
+    monkeypatch.setattr(jobs.JobManager, "_move", spy)
+    m = env.manager()
+    job = m.submit("c", ["video"])
+    assert m.job(job)["status"] == "queued"
+    m.start()
+    assert m.wait(job) == "done"
+    assert seen == ["crawling", "downloading", "done"]
+    assert [(i["rel_path"], i["status"], i["bytes_done"]) for i in m.items(job)] == [
+        ("c/a.mp4", "done", 500_000),
+        ("c/b.mp4", "done", 500_000),
+    ]
+    assert m.job(job)["finished_at"] and m.job(job)["started_at"]
+    assert [e["message"] for e in m.events(job)] == ["queued", "crawling", "downloading", "done"]
+
+
+def test_illegal_transition_is_refused(env):
+    m = env.manager()
+    job = m.submit("c", ["video"])
+    with pytest.raises(jobs.JobError), db.transaction(m.db_path) as conn:
+        m._move(conn, job, "done")
+    assert m.job(job)["status"] == "queued"
+
+
+@pytest.mark.parametrize("status", ["crawling", "downloading"])
+def test_restart_marks_running_jobs_interrupted(env, status):
+    m = env.manager()
+    job = m.submit("c", ["video"])
+    waiting = m.submit("d", ["video"])
+    with db.transaction(m.db_path) as conn:
+        conn.execute("UPDATE jobs SET status = ? WHERE id = ?", (status, job))
+        conn.execute(
+            "INSERT INTO items (job_id, url_hash, rel_path, kind, status) "
+            "VALUES (?, 'h', 'c/a.mp4', 'video', 'downloading')",
+            (job,),
+        )
+    m.shutdown()  # stands in for the process dying: the row is still running
+    again = env.manager()
+    assert again.job(job)["status"] == "interrupted"
+    assert [i["status"] for i in again.items(job)] == ["interrupted"]
+    assert again.job(waiting)["status"] == "queued"
+
+
+def test_second_manager_on_the_same_database_is_refused(env):
+    m = env.manager()
+    with pytest.raises(StorageError):
+        env.manager()
+    m.shutdown()
+    env.manager()
+
+
+def test_same_course_never_runs_twice_concurrently(env):
+    active, peak = [], []
+    lock = threading.Lock()
+
+    def slow(url, path, **kw):
+        with lock:
+            active.append(path)
+            peak.append(len(active))
+        time.sleep(0.1)
+        result = download_one(url, path, **kw)
+        with lock:
+            active.remove(path)
+        return result
+
+    m = env.manager(download=slow)
+    first, second = m.submit("c", ["video"]), m.submit("c", ["video"])
+    m.start()
+    assert m.wait(first) == "done" and m.wait(second) == "done"
+    assert max(peak) == 1
+    assert [i["status"] for i in m.items(second)] == ["skipped", "skipped"]
+
+
+def test_database_refuses_two_running_jobs_for_one_course(env):
+    m = env.manager()
+    first, second = m.submit("c", ["video"]), m.submit("c", ["video"])
+    with db.transaction(m.db_path) as conn:
+        m._move(conn, first, "crawling")
+    with pytest.raises(Exception, match="UNIQUE"), db.transaction(m.db_path) as conn:
+        m._move(conn, second, "crawling")
+
+
+def test_summary_with_failed_item_is_done_with_errors(env):
+    assert summarize([{"status": "done"}, {"status": "failed"}])["state"] == "done_with_errors"
+    env.server.faults["/files/b.mp4"] = [{"status": 404}] * 2  # also after the re-gather
+    m = env.manager()
+    m.start()
+    job = m.submit("c", ["video"])
+    assert m.wait(job) == "done_with_errors"
+    assert [(i["status"], i["error_code"]) for i in m.items(job)] == [
+        ("done", None),
+        ("failed", "http_404"),
+    ]
+    assert len(env.crawls) == 2  # exactly one re-gather
+    retry = m.retry_failed(job)
+    assert m.wait(retry) == "done"
+    assert [i["status"] for i in m.items(retry)] == ["skipped", "done"]
+    with pytest.raises(jobs.JobError):
+        m.retry_failed(retry)
+
+
+def test_cancel_during_slow_download(env):
+    env.server.faults["/files/a.mp4"] = [{"trickle": 0.2}]
+    m = env.manager()
+    m.start()
+    job = m.submit("c", ["video"])
+    part = env.tmp / "dl" / "c" / "a.mp4.part"
+    _wait_for(lambda: part.exists() and part.stat().st_size > 0)
+    started = time.monotonic()
+    assert m.cancel(job) is True
+    assert m.wait(job) == "cancelled"
+    assert time.monotonic() - started < 1.5
+    assert [i["status"] for i in m.items(job)] == ["cancelled", "cancelled"]
+    assert 0 < part.stat().st_size < 500_000
+    assert m.cancel(job) is False
+    before = set(threading.enumerate())
+    assert m.shutdown(5) is True
+    assert not [t for t in threading.enumerate() if t.name == "jobs"]
+    assert threading.active_count() <= len(before)
+    # a later run resumes the partial file
+    again = env.manager()
+    again.start()
+    retry = again.retry_failed(job)
+    assert again.wait(retry) == "done"
+    assert any(h.get("Range") for p, h in env.server.requests if p == "/files/a.mp4")
+    assert (env.tmp / "dl" / "c" / "a.mp4").read_bytes() == env.server.files["a.mp4"]
+
+
+def test_cancel_queued_job(env):
+    m = env.manager()
+    job = m.submit("c", ["video"])
+    assert m.cancel(job) is True
+    assert m.job(job)["status"] == "cancelled"
+    m.start()
+    time.sleep(0.1)
+    assert env.crawls == []
+
+
+def test_cancel_during_crawl_cleans_up_temporary_files(env, monkeypatch):
+    entered, release = threading.Event(), threading.Event()
+
+    def crawl(cookie_file, slug, outdir):
+        entered.set()
+        release.wait(5)
+        return {"slug": slug}
+
+    monkeypatch.setattr(engine, "crawl", crawl)
+    m = env.manager()
+    m.start()
+    job = m.submit("c", ["video"])
+    assert entered.wait(5)
+    m.cancel(job)
+    release.set()
+    assert m.wait(job) == "cancelled"
+    assert m.items(job) == [] and env.server.paths() == []
+    assert list((env.tmp / "cookie-tmp").iterdir()) == []
+
+
+def test_shutdown_while_running_marks_interrupted(env):
+    env.server.faults["/files/a.mp4"] = [{"trickle": 0.2}]
+    m = env.manager()
+    m.start()
+    job = m.submit("c", ["video"])
+    _wait_for(lambda: env.server.paths() != [])
+    assert m.shutdown(10) is True
+    assert env.manager().job(job)["status"] == "interrupted"
+
+
+def test_disk_full_fails_the_job(env):
+    def full(url, path, **kw):
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    m = env.manager(download=full)
+    m.start()
+    job = m.submit("c", ["video"])
+    assert m.wait(job) == "failed"
+    assert m.job(job)["error_code"] == "disk_full"
+    assert [i["status"] for i in m.items(job)] == ["failed", "failed"]
+
+
+def test_expired_session_fails_the_job_and_worker_survives(env):
+    state = {"ok": False}
+
+    def cookies():
+        if not state["ok"]:
+            raise AuthExpired("Your Coursera session has expired.")
+        return [{"name": "CAUTH", "value": "v", "domain": ".coursera.org"}]
+
+    m = env.manager(cookies=cookies)
+    m.start()
+    job = m.submit("c", ["video"])
+    assert m.wait(job) == "failed" and m.job(job)["error_code"] == "auth_expired"
+    state["ok"] = True
+    assert m.wait(m.submit("c", ["video"])) == "done"
+
+
+def test_no_secret_reaches_the_database(env):
+    env.names = ["a.mp4?Signature=SECRET-SIG&Key-Pair-Id=SECRET-KEY"]
+    env.server.files["a.mp4"] = b"x" * 10
+    original = env.gather
+
+    def gather(outdir, course):
+        tasks = original(outdir, course)
+        for t in tasks:
+            t["filename"] = t["filename"].split("?")[0]
+        return tasks
+
+    engine.gather_dl_tasks = gather  # restored by the env fixture's monkeypatch
+    m = env.manager()
+    m.start()
+    assert m.wait(m.submit("c", ["video"])) == "done"
+    m.shutdown()
+    stored = b"".join(p.read_bytes() for p in (env.tmp / "data").iterdir() if p.is_file())
+    stored += b"".join(p.read_bytes() for p in (env.tmp / "dl").rglob("*") if p.is_file())
+    assert b"SECRET" not in stored
+
+
+@pytest.mark.parametrize(
+    ("slug", "types", "error"),
+    [("../x", ["video"], InvalidSlug), ("c", [], jobs.JobError), ("c", ["nope"], jobs.JobError)],
+)
+def test_bad_submissions_are_refused(env, slug, types, error):
+    m = env.manager()
+    with pytest.raises(error):
+        m.submit(slug, types)
+    assert m.jobs() == []
