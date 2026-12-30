@@ -27,6 +27,12 @@ class AuthExpired(AppError):
     hint = "Sign in to coursera.org in your browser, then reconnect."
 
 
+class CourseAccessDenied(AppError):
+    code = "course_access_denied"
+    status = 403
+    hint = "Check that your account is enrolled in this course and can open it on coursera.org."
+
+
 class CourseNotFound(AppError):
     code = "course_not_found"
     status = 404

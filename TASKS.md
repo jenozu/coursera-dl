@@ -3,7 +3,7 @@
 Generated from `.taskmaster/tasks/tasks.json` (the source of truth). Never edit by hand; regenerate with
 `python .taskmaster/render_tasks_md.py`.
 
-**Progress: 23/48 tasks done.**
+**Progress: 24/48 tasks done.**
 
 ## Phase 0 - Prep
 
@@ -91,7 +91,7 @@ Generated from `.taskmaster/tasks/tasks.json` (the source of truth). Never edit 
 - [x] **21. Typed session check (roadmap 3.1, M-2)** _(after 20)_\
   check_session() returns valid | expired | network_error; run on connect, before each job, on demand, also for cached courses.\
   _Test:_ .venv/Scripts/python.exe -m pytest -q tests/unit/test_auth_service.py
-- [ ] **22. Drop dependence on the engine canary course (roadmap 3.2)** _(after 21)_\
+- [x] **22. Drop dependence on the engine canary course (roadmap 3.2)** _(after 21)_\
   Map engine CookiesExpiredException to AuthExpired with the app's own guidance (no cookies.txt mention).\
   _Test:_ .venv/Scripts/python.exe -m pytest -q tests/unit/test_auth_service.py tests/unit/test_engine_new.py
 - [ ] **23. Backend session lifecycle states (roadmap 3.5)** _(after 21)_\

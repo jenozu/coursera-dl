@@ -137,8 +137,12 @@ class _Handler(BaseHTTPRequestHandler):
             if slug not in (SLUG, "learning-how-to-learn"):
                 self._json({})
                 return
-            self._json({"elements": [{"id": "C1", "slug": slug, "name": "Sample course"}]})
+            course_id = "C1" if slug == SLUG else "C0"
+            self._json({"elements": [{"id": course_id, "slug": slug, "name": "Sample course"}]})
         elif path.startswith("/api/onDemandReferences"):
+            if query.get("courseId", [""])[0] in fake.refused:
+                self._json({"errorCode": "Not Authorized"})
+                return
             self._json({"elements": [], "linked": {"openCourseAssets.v1": []}})
         elif path.startswith("/api/onDemandCourseMaterials"):
             items = [
@@ -197,6 +201,7 @@ class FakeCoursera:
         self.requests: list[tuple[str, dict]] = []
         self.lectures: list[str] = []
         self.signature = ""
+        self.refused: set[str] = set()  # course ids: C1 is SLUG, C0 the engine's probe course
         self._httpd = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
         self._httpd.daemon_threads = True
         self._httpd.fake = self

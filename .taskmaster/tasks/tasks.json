@@ -421,12 +421,12 @@
       {
         "title": "Drop dependence on the engine canary course (roadmap 3.2)",
         "description": "Map engine CookiesExpiredException to AuthExpired with the app's own guidance (no cookies.txt mention).",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           21
         ],
-        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. ",
+        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first.\n\n[2026-12-30T13:17:58-05:00] plan: files engine.py, errors.py, tests/unit/test_engine_new.py, tests/fake_coursera.py. (1) _EngineSession asks the engine's sign-in probe about the course being downloaded instead of learning-how-to-learn (specializations keep the engine's probe). (2) When the engine or an HTTP 401/403 says the sign-in was refused, our own check decides: valid means a new course_access_denied error, never expired; expired or network_error keeps AuthExpired with the app's text. map_engine_error is already clean of cookies.txt.\n\n[2026-12-30T13:19:04-05:00] done: engine._EngineSession points the engine's sign-in probe at the course being downloaded (specializations keep the engine's probe); an engine or 401/403 refusal is overruled when check_cookies says valid (new error course_access_denied); map_engine_error text already had no cookies.txt. A partly read crawl with an expired check raises AuthExpired in JobManager. Mutation check: with the rewrite disabled, test_refused_probe_course_does_not_expire_the_session fails. Not verified live: whether Coursera really refuses the probe course to non-enrolled accounts.",
         "testStrategy": ".venv/Scripts/python.exe -m pytest -q tests/unit/test_auth_service.py tests/unit/test_engine_new.py",
         "complexity": 3,
         "phase": 4,
@@ -1009,7 +1009,7 @@
         }
       ],
       "created": "2026-11-16",
-      "updated": "2026-12-30T13:17:51-05:00",
+      "updated": "2026-12-30T13:19:04-05:00",
       "goal": "Reliable local download manager (FastAPI + plain HTML/JS, Windows, 127.0.0.1 only) for Coursera material the user's own account is enrolled in.",
       "non_goals": [
         "No bypassing Coursera auth, enrollment, paywalls or DRM",

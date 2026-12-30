@@ -316,6 +316,10 @@ class JobManager:
         if cancel.is_set():
             self._end(job_id, self._stopped_state())
             return
+        # The engine gives up quietly on refused requests: an expiry during the crawl looks
+        # like a partly read course.
+        if partial.is_set() and self._check() == "expired":
+            raise AuthExpired("Your Coursera session has expired.")
         root = os.path.realpath(self.download_dir)
         rel = {t.path: os.path.relpath(t.path, root).replace(os.sep, "/") for t in tasks}
         with db.transaction(self.db_path) as conn:
