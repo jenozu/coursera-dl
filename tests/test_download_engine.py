@@ -1,6 +1,6 @@
 import json
 
-from coursera_app import download_engine
+from coursera_app import download_engine, engine
 from coursera_app.downloader import ItemResult, download_one
 from tests.fake_coursera import FakeCoursera
 
@@ -37,8 +37,8 @@ def test_download_course_supports_three_arg_crawl(monkeypatch, tmp_path):
         seen["download"] = (url, path)
         return ItemResult(path, "done")
 
-    monkeypatch.setattr(download_engine, "crawl", fake_crawl)
-    monkeypatch.setattr(download_engine, "gather_dl_tasks", fake_gather)
+    monkeypatch.setattr(engine, "crawl", fake_crawl)
+    monkeypatch.setattr(engine, "gather_dl_tasks", fake_gather)
     monkeypatch.setattr(download_engine, "download_one", fake_download)
 
     result = download_engine.download_course(
@@ -61,8 +61,8 @@ def test_download_course_supports_four_arg_crawl(monkeypatch, tmp_path):
         seen["crawl"] = (cookie_file, slug, outdir, is_spec)
         return {"slug": slug, "type": "Course"}
 
-    monkeypatch.setattr(download_engine, "crawl", fake_crawl)
-    monkeypatch.setattr(download_engine, "gather_dl_tasks", lambda outdir, course: [])
+    monkeypatch.setattr(engine, "crawl", fake_crawl)
+    monkeypatch.setattr(engine, "gather_dl_tasks", lambda outdir, course: [])
 
     download_engine.download_course(
         cookies=_cookies(),
@@ -82,8 +82,8 @@ def test_download_course_creates_cache_directory(monkeypatch, tmp_path):
         seen["cache_exists"] = cache_dir.is_dir()
         return {"slug": slug, "type": "Course"}
 
-    monkeypatch.setattr(download_engine, "crawl", fake_crawl)
-    monkeypatch.setattr(download_engine, "gather_dl_tasks", lambda outdir, course: [])
+    monkeypatch.setattr(engine, "crawl", fake_crawl)
+    monkeypatch.setattr(engine, "gather_dl_tasks", lambda outdir, course: [])
 
     download_engine.download_course(
         cookies=_cookies(),
@@ -96,8 +96,8 @@ def test_download_course_creates_cache_directory(monkeypatch, tmp_path):
 
 
 def _run(monkeypatch, tmp_path, tasks, types):
-    monkeypatch.setattr(download_engine, "crawl", lambda c, s, o: {})
-    monkeypatch.setattr(download_engine, "gather_dl_tasks", lambda o, c: tasks)
+    monkeypatch.setattr(engine, "crawl", lambda c, s, o: {})
+    monkeypatch.setattr(engine, "gather_dl_tasks", lambda o, c: tasks)
     return download_engine.download_course(
         cookies=_cookies(), course_slug="c", output_dir=str(tmp_path), selected_types=types
     )

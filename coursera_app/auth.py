@@ -1,51 +1,44 @@
-"""Coursera authentication/session helpers."""
+"""Coursera session helpers for the legacy Streamlit app (kept until M7).
 
-from dataclasses import dataclass
-from typing import Any, List
+Course listing goes through ``services.auth_service`` (memberships endpoint, roadmap 2.2);
+the legacy ``coursera-dl`` package is no longer used.
+"""
 
-from coursera.coursera_dl import get_session
-from coursera.extractors import CourseraExtractor
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from coursera_app.errors import AppError
+from coursera_app.services.auth_service import fetch_course_slugs
 
 
 class CourseraAuthenticationError(RuntimeError):
-    """Raised when Coursera authentication is missing, invalid, or expired."""
+    """Raised when Coursera authentication is missing, invalid, expired, or unreachable."""
 
 
 @dataclass
 class CourseraConnection:
-    """Authenticated Coursera session and extractor."""
+    """Cookies for one connected Coursera account, kept in memory only."""
 
-    session: Any
-    extractor: Any
+    cookies: list[dict] = field(default_factory=list, repr=False)
 
 
 def connect_with_cauth(cauth: str) -> CourseraConnection:
-    """Create a Coursera session authenticated with a CAUTH cookie."""
+    """Create an in-memory connection from a CAUTH cookie value."""
 
     cauth = (cauth or "").strip()
     if not cauth:
         raise CourseraAuthenticationError("A Coursera CAUTH cookie is required.")
+    return CourseraConnection(
+        cookies=[{"name": "CAUTH", "value": cauth, "domain": ".coursera.org", "path": "/",
+                  "secure": True}]
+    )
+
+
+def list_courses(connection: CourseraConnection) -> list[str]:
+    """Return enrolled course slugs; typed errors become one message with a hint."""
 
     try:
-        session = get_session()
-        session.cookies.set("CAUTH", cauth, domain=".coursera.org", path="/")
-        extractor = CourseraExtractor(session)
-        return CourseraConnection(session=session, extractor=extractor)
-    except Exception as exc:
-        raise CourseraAuthenticationError(
-            "Could not create an authenticated Coursera session."
-        ) from exc
-
-
-def list_courses(connection: CourseraConnection) -> List[str]:
-    """Return courses visible to the authenticated Coursera account."""
-
-    try:
-        courses = connection.extractor.list_courses()
-    except Exception as exc:
-        raise CourseraAuthenticationError(
-            "Coursera rejected the browser session. "
-            "Your login may have expired; sign in to coursera.org again and reconnect."
-        ) from exc
-
-    return list(courses or [])
+        return fetch_course_slugs(connection.cookies)
+    except AppError as exc:
+        raise CourseraAuthenticationError(f"{exc.message} {exc.hint}".strip()) from exc

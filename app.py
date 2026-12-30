@@ -12,6 +12,8 @@ try:
         read_coursera_cookies_from_browser,
     )
     from coursera_app.config import load_config
+    from coursera_app.engine import sweep_cookie_files
+    from coursera_app.errors import AppError
     from coursera_app.download_engine import (
         DownloadEngineError,
         cookies_from_cauth,
@@ -19,13 +21,23 @@ try:
     )
 except ImportError as exc:  # startup self-check (roadmap 1.4)
     st.error(
-        f"Missing dependency: {exc}. Use Python 3.11 and run "
-        "`.\\scripts\\setup.ps1`, which installs the legacy `coursera-dl` package."
+        f"Missing dependency: {exc}. Run `.\\scripts\\setup.ps1` "
+        "(Python 3.11 or 3.12) to install requirements-dev.txt."
     )
     st.stop()
 
 
 config = load_config()
+
+
+
+@st.cache_resource
+def _startup_cookie_sweep() -> int:
+    """Remove cookie files left by a crash, once per server process (roadmap 3.3)."""
+    return sweep_cookie_files()
+
+
+_startup_cookie_sweep()
 
 st.set_page_config(page_title="Coursera Downloader", page_icon="📚")
 st.title("Coursera Downloader")
@@ -206,6 +218,9 @@ if st.button("Download", disabled=not selected_types):
         else:
             status.update(label="Download finished", state="complete", expanded=True)
             st.success(summary)
+    except AppError as exc:  # typed errors from engine.py (roadmap 2.1), incl. InvalidSlug
+        status.update(label="Download failed", state="error", expanded=True)
+        st.error(f"{exc.message} {exc.hint}".strip())
     except DownloadEngineError as exc:
         status.update(label="Download failed", state="error", expanded=True)
         st.error(

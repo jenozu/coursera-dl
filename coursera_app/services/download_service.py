@@ -8,4 +8,31 @@ from __future__ import annotations
 
 
 def summarize(items: list[dict]) -> dict:
-    raise NotImplementedError("roadmap 1.2")
+    """Count item outcomes.
+
+    Each item has ``status`` (done/skipped/failed/cancelled), ``file`` and ``reason``.
+    """
+
+    def count(status: str) -> int:
+        return sum(1 for i in items if i.get("status") == status)
+
+    failed = count("failed")
+    cancelled = count("cancelled")
+    if cancelled:
+        state = "cancelled"
+    elif failed:
+        state = "done_with_errors"
+    else:
+        state = "done"
+    return {
+        "downloaded": count("done"),
+        "skipped": count("skipped"),
+        "failed": failed,
+        "cancelled": cancelled,
+        "state": state,
+        "failures": [
+            {"file": i.get("file", ""), "reason": i.get("reason") or "error"}
+            for i in items
+            if i.get("status") == "failed"
+        ],
+    }

@@ -9,3 +9,7 @@ Ideas that are not part of the current plan. Append only; review at milestone en
 - Portable build (PyInstaller / embeddable Python) if the launcher is too technical (roadmap 8.2)
 2026-11-16: make reason codes (http_500) human-readable in Streamlit failure list
 2026-11-16: app.py:209 should catch InvalidSlug (uncaught traceback for bad slug in Streamlit); from task 5 review
+2026-12-29: try CAUTH-only cookie file once live verification is possible (roadmap 3.3 wording; full browser set kept in M2, see task 11 log)
+2026-12-29: engine drops expires=0 cookies; FIXED in M2-R2 (task 41)
+2026-12-29: settings.save_settings can raise raw OSError; dl_coursera gather writes reading files without path rules; app.py connect handlers show str(exc) (M2-R1 report 5)
+2026-12-29: reassess pillow CVE-2026-137940 when 13.1.0 is on PyPI (before M3 closes); pytest advisory needs the <9 pin lifted

@@ -1,0 +1,30 @@
+## F01
+  domain '.evilcoursera.org' written to cookie file: False
+  domain 'coursera.org.attacker.test' written to cookie file: False
+  domain 'attacker.test/coursera.org' written to cookie file: False
+  newline in value yields lines: rejected (no line written)
+  refused: NetworkError
+  secure .coursera.org cookie received by another host over http after redirect: None
+  (adjacent) cookies MozillaCookieJar loads for expires=0: 0
+  after app validation: ['.coursera.org']
+  rookiepy filter ['coursera.org'] returns: ['.coursera.org', '.evilcoursera.org', '.coursera.org.attacker.test']
+## F02
+  long parent: limit 240, got 205, 205
+  collision suffix: limit 56, got 56, 56
+  reserved 'CONIN$' -> '_CONIN$'
+  reserved 'COM¹.txt' -> '_COM¹.txt'
+  emoji UTF-16 units vs limit: 75 76
+## F03
+  active file survives another instance's sweep: True
+## F04
+  cookie dir cannot be created: StorageError
+  output dir cannot be created: StorageError
+  PermissionError maps to: StorageError
+## F05
+  earlier console handler saw secret: False
+  redact() leaks for escaped JSON: False
+  redact() leaks for relative URL: False
+  redact() leaks for header dict: False
+  redact() leaks for Cookie repr: False
+  redact() leaks for JSON-escaped URL: False
+  redact() leaks for escaped quote: False

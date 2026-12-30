@@ -4,6 +4,8 @@ from typing import Iterable, List
 
 import rookiepy
 
+from coursera_app.security import clean_cookie
+
 
 SUPPORTED_BROWSERS = ("firefox", "edge", "brave")
 
@@ -51,7 +53,8 @@ def read_coursera_cookies_from_browser(browser: str) -> List[dict]:
             + admin_hint
         ) from exc
 
-    cookies = list(cookies or [])
+    # rookiepy's domain filter matches substrings, so check every domain here.
+    cookies = [c for c in cookies or [] if clean_cookie(c)]
     _find_cauth(cookies)
     return cookies
 

@@ -1,0 +1,49 @@
+pip-audit step output, pull_request run 52625530352, commit 5194c7a (verbatim)
+== test (windows-latest, 3.12)
+All checks passed!
+219 passed, 31 skipped in 10.39s
+Found 3 known vulnerabilities in 2 packages
+Name   Version ID              Fix Versions
+------ ------- --------------- ------------
+pillow 13.0.0  CVE-2026-137940
+pytest 8.4.2   PYSEC-2026-1845 9.0.3
+pytest 8.4.2   PYSEC-2026-1845 9.0.3
+== test (ubuntu-latest, 3.11)
+All checks passed!
+219 passed, 31 skipped in 10.36s
+Found 6 known vulnerabilities in 3 packages
+Name       Version ID                  Fix Versions
+---------- ------- ------------------- ------------
+pillow     13.0.0  CVE-2026-137940
+pytest     8.4.2   PYSEC-2026-1845     9.0.3
+pytest     8.4.2   PYSEC-2026-1845     9.0.3
+setuptools 79.0.1  PYSEC-2026-3447     83.0.0
+setuptools 79.0.1  PYSEC-2026-3447     83.0.0
+setuptools 79.0.1  GHSA-xmj3-9gf7-h52w 84.1.0
+== test (ubuntu-latest, 3.12)
+All checks passed!
+219 passed, 31 skipped in 9.68s
+Found 3 known vulnerabilities in 2 packages
+Name   Version ID              Fix Versions
+------ ------- --------------- ------------
+pillow 13.0.0  CVE-2026-137940
+pytest 8.4.2   PYSEC-2026-1845 9.0.3
+pytest 8.4.2   PYSEC-2026-1845 9.0.3
+== test (windows-latest, 3.11)
+All checks passed!
+219 passed, 31 skipped in 10.43s
+Found 12 known vulnerabilities in 3 packages
+Name       Version ID                  Fix Versions
+---------- ------- ------------------- ------------
+pillow     13.0.0  CVE-2026-137940
+pytest     8.4.2   PYSEC-2026-1845     9.0.3
+pytest     8.4.2   PYSEC-2026-1845     9.0.3
+setuptools 65.5.0  PYSEC-2022-43012    65.5.1
+setuptools 65.5.0  PYSEC-2022-43012    65.5.1
+setuptools 65.5.0  PYSEC-2025-49       78.1.1
+setuptools 65.5.0  PYSEC-2025-49       78.1.1
+setuptools 65.5.0  PYSEC-2026-1918     70.0.0
+setuptools 65.5.0  PYSEC-2026-1918     70.0.0
+setuptools 65.5.0  PYSEC-2026-3447     83.0.0
+setuptools 65.5.0  PYSEC-2026-3447     83.0.0
+setuptools 65.5.0  GHSA-xmj3-9gf7-h52w 84.1.0

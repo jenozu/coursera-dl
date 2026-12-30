@@ -3,7 +3,7 @@
 Generated from `.taskmaster/tasks/tasks.json` (the source of truth). Never edit by hand; regenerate with
 `python .taskmaster/render_tasks_md.py`.
 
-**Progress: 6/39 tasks done.**
+**Progress: 13/41 tasks done.**
 
 ## Phase 0 - Prep
 
@@ -31,27 +31,33 @@ Generated from `.taskmaster/tasks/tasks.json` (the source of truth). Never edit 
 
 ## Phase 2 - Backend core
 
-- [ ] **7. Engine adapter, services layer and typed errors (roadmap 2.1)** _(after 6)_\
+- [x] **7. Engine adapter, services layer and typed errors (roadmap 2.1)** _(after 6)_\
   Move crawl/gather into engine.py, services/ with no Streamlit/FastAPI imports, errors.py hierarchy (AuthExpired, CourseNotFound, NetworkError, DiskError, RateLimited).\
   _Test:_ .venv/Scripts/python.exe -m pytest -q tests/unit/test_engine_new.py tests/unit/test_errors.py
-- [ ] **8. Remove legacy coursera-dl; list courses via memberships endpoint (roadmap 2.2, M-1)** _(after 7)_\
+- [x] **8. Remove legacy coursera-dl; list courses via memberships endpoint (roadmap 2.2, M-1)** _(after 7)_\
   One requests call with timeouts, status handling and JSON-shape checks; delete coursera-dl from setup, README and requirements.\
   _Test:_ .venv/Scripts/python.exe -m pytest -q tests/unit/test_auth_service.py
-- [ ] **9. Logging with secret redaction (roadmap 2.3)** _(after 7)_\
+- [x] **9. Logging with secret redaction (roadmap 2.3)** _(after 7)_\
   Rotating file log in data/logs/ with a filter masking CAUTH, cookie values and signed-URL query strings.\
   _Test:_ .venv/Scripts/python.exe -m pytest -q tests/unit/test_logging_redaction.py
-- [ ] **10. Settings module (roadmap 2.4)** _(after 7)_\
+- [x] **10. Settings module (roadmap 2.4)** _(after 7)_\
   JSON settings data/settings.json (download dir, default types), COURSERA_DOWNLOAD_DIR override, validate directory is writable.\
   _Test:_ .venv/Scripts/python.exe -m pytest -q tests/unit/test_settings.py
-- [ ] **11. Minimize and protect cookies (roadmap 3.3)** _(after 7)_\
+- [x] **11. Minimize and protect cookies (roadmap 3.3)** _(after 7)_\
   Cookies in memory only, CAUTH-only first; temp cookie file under data/tmp with 0600, removed after success, error and cancel, swept at startup.\
   _Test:_ .venv/Scripts/python.exe -m pytest -q tests/unit/test_auth_service.py tests/unit/test_security.py
-- [ ] **12. Safe Windows-safe file naming (roadmap 4.2)** _(after 7)_\
+- [x] **12. Safe Windows-safe file naming (roadmap 4.2)** _(after 7)_\
   Sanitize every path segment (reserved names, trailing dots, control chars), cap lengths, contain under root, de-duplicate.\
   _Test:_ .venv/Scripts/python.exe -m pytest -q tests/unit
-- [ ] **13. Phase 2 gate: ruff and pytest pass** _(after 7, 8, 9, 10, 11, 12)_\
+- [x] **13. Phase 2 gate: ruff and pytest pass** _(after 7, 8, 9, 10, 11, 12)_\
   Free script gate before the phase PR.\
   _Test:_ python .taskmaster/run_checks.py run --only <id>
+- [>] **40. M2-R1: bounded security and reliability corrections (PR #5)** _(after 13)_\
+  Findings F01-F05 from docs/reports/M2_R1_ASSIGNMENT.md\
+  _Test:_ pytest and ruff pass; independent verification of M2-R1 passes
+- [>] **41. M2-R2: residual corrections (cookie expiry, Windows temp fallback, advisories)** _(after 13)_\
+  Findings R2-01..R2-03 on top of M2-R1 (task 40)\
+  _Test:_ pytest and ruff pass; independent verification passes
 
 ## Phase 3 - Download engine
 

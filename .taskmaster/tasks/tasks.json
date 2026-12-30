@@ -113,12 +113,12 @@
       {
         "title": "Engine adapter, services layer and typed errors (roadmap 2.1)",
         "description": "Move crawl/gather into engine.py, services/ with no Streamlit/FastAPI imports, errors.py hierarchy (AuthExpired, CourseNotFound, NetworkError, DiskError, RateLimited).",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           6
         ],
-        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. Files: coursera_app/engine.py, errors.py, services/*.py. Reuse working crawl/cookie helpers from download_engine.py and browser_auth.py.",
+        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. Files: coursera_app/engine.py, errors.py, services/*.py. Reuse working crawl/cookie helpers from download_engine.py and browser_auth.py.\n\n[2026-12-29T15:39:10-05:00] plan (lead, in-session): engine.py gets crawl/gather + map_engine_error + classify (table only; select stays for 4.5); download_engine delegates crawl/gather to engine and raises typed AppErrors; services: download_service.summarize used by legacy summary, course_service lists courses; app.py catches AppError. Un-skip engine exception-mapping test; add no-UI-imports test.\n\n[2026-12-29T15:40:30-05:00] built: engine.py owns crawl/gather/cookie file + map_engine_error (CookiesExpired->AuthExpired, NotFound/CourseNotExist/SpecNotExist->CourseNotFound, BadResponse->BadResponse, HTTP 429->RateLimited, 401/403->AuthExpired, requests errors->NetworkError, ENOSPC->DiskError, else EngineError); download_engine delegates and raises typed errors; download_service.summarize; app.py catches AppError (also fixes InvalidSlug traceback from parking lot). classify implemented as a table but its test stays skipped for task 18; select() left for 4.5. Tests: test_engine_new+test_errors 19 passed 10 skipped; full suite 55 passed 39 skipped; ruff clean (Linux, Py3.12).",
         "testStrategy": ".venv/Scripts/python.exe -m pytest -q tests/unit/test_engine_new.py tests/unit/test_errors.py",
         "complexity": 6,
         "phase": 2,
@@ -128,12 +128,12 @@
       {
         "title": "Remove legacy coursera-dl; list courses via memberships endpoint (roadmap 2.2, M-1)",
         "description": "One requests call with timeouts, status handling and JSON-shape checks; delete coursera-dl from setup, README and requirements.",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           7
         ],
-        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. Files: services/course_service.py, auth_service.py, requirements.txt, scripts/setup.ps1. Dependency change is a removal; say why in the commit.",
+        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. Files: services/course_service.py, auth_service.py, requirements.txt, scripts/setup.ps1. Dependency change is a removal; say why in the commit.\n\n[2026-12-29T15:42:15-05:00] built: services/auth_service.fetch_course_slugs = one requests.get to memberships.v1 with (10,30) timeout; 401/403->AuthExpired, 429->RateLimited, other non-200/connection->NetworkError, empty/malformed/missing-key/wrong-shape->BadResponse. Legacy auth.py rewritten on top of it (no coursera-dl). Removed coursera-dl from setup.ps1/README; dropped beautifulsoup4 (still pulled by dl-coursera), six, urllib3, pyasn1, keyring, configargparse, attrs from requirements.txt. check_session tests stay skipped (roadmap 3.1, task 21).\ntests: test_auth_service 16 passed 4 skipped; fresh venvs from requirements.txt alone import the app on Py3.11.18 and 3.12.3 with no coursera module; Streamlit AppTest reaches the logged-out screen on both, no exception. Linux only; Windows not run. Memberships endpoint shape is unverified against live Coursera (M8).",
         "testStrategy": ".venv/Scripts/python.exe -m pytest -q tests/unit/test_auth_service.py",
         "complexity": 5,
         "review": true,
@@ -144,12 +144,12 @@
       {
         "title": "Logging with secret redaction (roadmap 2.3)",
         "description": "Rotating file log in data/logs/ with a filter masking CAUTH, cookie values and signed-URL query strings.",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           7
         ],
-        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. File: coursera_app/logging_setup.py.",
+        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. File: coursera_app/logging_setup.py.\n\n[2026-12-29T15:42:46-05:00] built: logging_setup.redact + RedactingFilter (masks CAUTH in = / : / quoted forms, Cookie and Set-Cookie header values, cookie dict value fields, and the whole query string of any http(s) URL, also in exception text); setup_logging adds one idempotent RotatingFileHandler data/logs/app.log 1MB x3. Not yet wired into app.py (task scope is logging_setup.py; main.py wiring is M5). tests: test_logging_redaction 10 passed; ruff clean.",
         "testStrategy": ".venv/Scripts/python.exe -m pytest -q tests/unit/test_logging_redaction.py",
         "complexity": 4,
         "review": true,
@@ -160,12 +160,12 @@
       {
         "title": "Settings module (roadmap 2.4)",
         "description": "JSON settings data/settings.json (download dir, default types), COURSERA_DOWNLOAD_DIR override, validate directory is writable.",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           7
         ],
-        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. File: coursera_app/settings.py.",
+        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. File: coursera_app/settings.py.\n\n[2026-12-29T15:43:10-05:00] built: settings.load_settings (defaults -> data/settings.json, unknown keys ignored, corrupt file -> defaults -> COURSERA_DOWNLOAD_DIR override) and save_settings (download_dir created + write-probed, concurrency >=1, known types only, atomic temp+os.replace). Legacy app keeps config.py (.env) until M7; settings.py is used from M5. Unwritable test uses a file as parent dir (works as root/Windows). tests: test_settings 9 passed; ruff clean.",
         "testStrategy": ".venv/Scripts/python.exe -m pytest -q tests/unit/test_settings.py",
         "complexity": 3,
         "phase": 2,
@@ -175,12 +175,12 @@
       {
         "title": "Minimize and protect cookies (roadmap 3.3)",
         "description": "Cookies in memory only, CAUTH-only first; temp cookie file under data/tmp with 0600, removed after success, error and cancel, swept at startup.",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           7
         ],
-        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. Files: engine.py, services/auth_service.py.",
+        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. Files: engine.py, services/auth_service.py.\n\n[2026-12-29T15:44:13-05:00] built: engine.write_cookie_file -> data/tmp/coursera_*.cookies.txt, chmod 0600 (POSIX; Windows relies on per-user profile ACLs, noted in report), deleted in finally on success/error/cancel (cancel simulated by a BaseException; real cancel is task 16); engine.sweep_cookie_files called once per Streamlit process via st.cache_resource; SessionStore keeps cookies in memory (copies out, count-only repr), connect_manual/connect_from_browser/disconnect/connected/cookies; list_courses(store). status() stays for roadmap 3.5. DEVIATION: roadmap says try CAUTH-only first; kept the full coursera.org browser set because commit 4207d8d added it on purpose and CAUTH-only needs a live test (M8, task 36). Recorded in parking lot.\ntests: test_auth_service+test_security+test_engine_new 57 passed 15 skipped; AppTest logged-out screen ok on Py3.12; ruff clean.",
         "testStrategy": ".venv/Scripts/python.exe -m pytest -q tests/unit/test_auth_service.py tests/unit/test_security.py",
         "complexity": 5,
         "review": true,
@@ -191,12 +191,12 @@
       {
         "title": "Safe Windows-safe file naming (roadmap 4.2)",
         "description": "Sanitize every path segment (reserved names, trailing dots, control chars), cap lengths, contain under root, de-duplicate.",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           7
         ],
-        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. File: coursera_app/security.py or downloader.py. Uses the slug validator from phase 1.",
+        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. File: coursera_app/security.py or downloader.py. Uses the slug validator from phase 1.\n\n[2026-12-29T15:45:29-05:00] built: security.sanitize_segment (NFC, separators/control/<>:\"|?* -> _, strip leading/trailing spaces and trailing dots, '.'/'..'/empty -> _, CON/PRN/AUX/NUL/COM1-9/LPT1-9 with any extension -> _-prefixed, 80-char cap keeping extension) and safe_file_path (sanitize every segment, join under root, cap total path at 240 by shortening the file stem, case-insensitive deterministic de-dup \"name (2).ext\", containment check). engine._to_task re-roots every engine filename through it with one seen-set per crawl.\nnote: legacy app now saves to sanitized paths; for ordinary titles these equal the engine's own names, but a file previously saved under an unsanitized name would be downloaded again rather than skipped (recorded as a risk in the M2 report).\ntests: tests/unit 104 passed 22 skipped; full suite 118 passed 30 skipped; ruff clean.",
         "testStrategy": ".venv/Scripts/python.exe -m pytest -q tests/unit",
         "complexity": 4,
         "review": true,
@@ -207,7 +207,7 @@
       {
         "title": "Phase 2 gate: ruff and pytest pass",
         "description": "Free script gate before the phase PR.",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           7,
@@ -217,7 +217,7 @@
           11,
           12
         ],
-        "details": "",
+        "details": "[2026-12-29T15:45:38-05:00] script check FAILED: `.venv/Scripts/python.exe -m ruff check .` exit 1 (expected 0); details in .claude/tmp/checks/13.log\n\n[2026-12-29T15:45:52-05:00] script check passed: 2 command(s), 9.9s, no model used\n\n[2026-12-29T16:56:15-05:00] script check passed: 2 command(s), 10.9s, no model used\n\n[2026-12-29T17:14:55-05:00] script check passed: 2 command(s), 10.3s, no model used\n\n[2026-12-29T17:50:37-05:00] script check passed: 2 command(s), 11.6s, no model used\n\n[2026-12-29T18:11:13-05:00] script check passed: 2 command(s), 10.8s, no model used",
         "testStrategy": "python .taskmaster/run_checks.py run --only <id>",
         "complexity": 3,
         "runner": "script",
@@ -795,6 +795,38 @@
         "phase": 8,
         "id": 39,
         "subtasks": []
+      },
+      {
+        "title": "M2-R1: bounded security and reliability corrections (PR #5)",
+        "description": "Findings F01-F05 from docs/reports/M2_R1_ASSIGNMENT.md",
+        "status": "in-progress",
+        "priority": "high",
+        "dependencies": [
+          13
+        ],
+        "details": "[2026-12-29T17:01:29-05:00] F01-F05 reproduced and fixed (code 5fe6ef3); gate 13 rerun PASS; see docs/reports/M2_R1_CORRECTIONS.md. Stays open until independent verification.",
+        "testStrategy": "pytest and ruff pass; independent verification of M2-R1 passes",
+        "complexity": 6,
+        "review": true,
+        "phase": 2,
+        "id": 40,
+        "subtasks": []
+      },
+      {
+        "title": "M2-R2: residual corrections (cookie expiry, Windows temp fallback, advisories)",
+        "description": "Findings R2-01..R2-03 on top of M2-R1 (task 40)",
+        "status": "in-progress",
+        "priority": "high",
+        "dependencies": [
+          13
+        ],
+        "details": "[2026-12-29T17:13:59-05:00] plan: security.py, engine.py, tmpstore.py; tests/unit/test_m2_r2.py; verify against dl_coursera loader; advisories documented, no major upgrades without owner approval\n\n[2026-12-29T17:19:09-05:00] R2-01, R2-02 fixed (code 5194c7a), R2-03 documented; gate 13 PASS; CI green. Open until independent verification.\n\n[2026-12-29T17:50:56-05:00] Owner approved pytest>=9.0.3 and setuptools>=84.1.0; applied (aace0b6). CI green 4/4, audit pillow only. Gate 13 PASS. Windows 3.11.9 inherits ACL from a permissive LOCALAPPDATA: assessed non-blocking. Awaiting verification.\n\n[2026-12-29T18:11:45-05:00] Owner rejected the LOCALAPPDATA limitation. winsec.py: owner-only DACL, verified before write (b4fe332). CI 4/4 green, gate 13 PASS. Awaiting verification.",
+        "testStrategy": "pytest and ruff pass; independent verification passes",
+        "complexity": 5,
+        "review": true,
+        "phase": 2,
+        "id": 41,
+        "subtasks": []
       }
     ],
     "metadata": {
@@ -839,7 +871,7 @@
         }
       ],
       "created": "2026-11-16",
-      "updated": "2026-12-29T14:15:09-05:00",
+      "updated": "2026-12-29T18:11:45-05:00",
       "goal": "Reliable local download manager (FastAPI + plain HTML/JS, Windows, 127.0.0.1 only) for Coursera material the user's own account is enrolled in.",
       "non_goals": [
         "No bypassing Coursera auth, enrollment, paywalls or DRM",

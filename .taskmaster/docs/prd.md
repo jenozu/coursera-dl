@@ -116,6 +116,10 @@ No cycles; `services/` never imports FastAPI or Streamlit.
 - Windows path length (260): downloader must shorten names.
 
 ## Decision log
+- 2026-12-29: (M2-R2, owner) temp credential files must be private even if LOCALAPPDATA is shared; verify on Windows before writing.
+- 2026-12-29: (M2-R2, owner) pytest>=9.0.3,<10; CI installs setuptools>=84.1.0. Pillow advisory stays deferred.
+- 2026-12-29: (M2-R2) Windows has no temp-folder fallback: without a usable LOCALAPPDATA the download fails closed.
+- 2026-12-29: (M2-R1) On Windows the temporary cookie file lives in `%LOCALAPPDATA%\coursera-downloader\tmp`, not `data/tmp`, for per-user permissions (amends roadmap 3.3).
 - 2026-11-09: Replace Streamlit with FastAPI + vanilla HTML/JS (option B) because background jobs, cancel and a persistent queue fit poorly with Streamlit reruns (audit H-5). Affects phases 5–7.
 - 2026-11-09: Keep Streamlit app working until Phase 7; fix C-1/H-1/H-2 in it first (Phase 1).
 - 2026-11-09: Own the download step instead of `dl_coursera_run.download()` because its hidden failed-list file overrides selection (C-1).

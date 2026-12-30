@@ -8,13 +8,3 @@ dl-coursera==1.0.1
 # New backend (rebuild/fastapi): used from milestone M5
 fastapi>=0.115,<1
 uvicorn>=0.30,<1
-
-# Legacy coursera-dl is retained temporarily for enrolled-course listing only.
-# It is no longer used for course crawling/downloading.
-beautifulsoup4>=4.13,<5
-six>=1.16,<2
-urllib3>=1.26,<3
-pyasn1>=0.5,<1
-keyring>=24,<26
-configargparse>=1.7,<2
-attrs>=23,<26

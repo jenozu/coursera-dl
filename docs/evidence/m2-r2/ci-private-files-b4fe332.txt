@@ -1,0 +1,25 @@
+CI, pull_request run 52633585017, commit b4fe332 (extracted from the four job logs)
+== test (windows-latest, 3.11)
+CPython (3.11.9)
+All checks passed!
+240 passed, 31 skipped in 24.34s
+Found 1 known vulnerability in 1 package
+pillow 13.0.0  CVE-2026-137940
+== test (ubuntu-latest, 3.11)
+CPython (3.11.18)
+All checks passed!
+233 passed, 38 skipped in 10.91s
+Found 1 known vulnerability in 1 package
+pillow 13.0.0  CVE-2026-137940
+== test (windows-latest, 3.12)
+CPython (3.12.10)
+All checks passed!
+240 passed, 31 skipped in 13.32s
+Found 1 known vulnerability in 1 package
+pillow 13.0.0  CVE-2026-137940
+== test (ubuntu-latest, 3.12)
+CPython (3.12.16)
+All checks passed!
+233 passed, 38 skipped in 11.03s
+Found 1 known vulnerability in 1 package
+pillow 13.0.0  CVE-2026-137940
