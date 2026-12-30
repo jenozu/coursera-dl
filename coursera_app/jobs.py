@@ -23,10 +23,11 @@ from collections.abc import Callable, Sequence
 
 from coursera_app import db, engine, tmpstore
 from coursera_app.downloader import ItemResult, download_one, url_id
-from coursera_app.errors import AppError, StorageError
+from coursera_app.errors import AppError, AuthExpired, StorageError
 from coursera_app.locks import course_lock
 from coursera_app.logging_setup import redact
 from coursera_app.security import safe_course_dir, validate_slug
+from coursera_app.services import auth_service
 from coursera_app.services.download_service import run_downloads, summarize
 from coursera_app.settings import KNOWN_TYPES
 
@@ -56,10 +57,13 @@ class JobManager:
         download_dir: str,
         max_age: float | None = None,
         download: Callable[..., ItemResult] = download_one,
+        check: Callable[[], str] | None = None,
     ) -> None:
         self.db_path = os.path.abspath(db_path)
         self.download_dir = os.path.abspath(download_dir)
         self._cookies = cookies
+        # Every job checks the sign-in first; 'valid', 'expired' or 'network_error'.
+        self._check = check or (lambda: auth_service.check_cookies(self._cookies()))
         self._max_age = engine.cache.MAX_AGE_SECONDS if max_age is None else max_age
         self._download = download
         self._mutex = threading.Lock()  # guards claiming, cancelling and _current
@@ -273,6 +277,10 @@ class JobManager:
             os.makedirs(self.download_dir, exist_ok=True)
             course_dir = str(safe_course_dir(self.download_dir, job["slug"]))
             with course_lock(course_dir, cancel):  # held from the crawl to the last file
+                # Before every job, cached or not. 'network_error' says nothing about the
+                # sign-in, so the job goes on and reports whatever the network does.
+                if not cancel.is_set() and self._check() == "expired":
+                    raise AuthExpired("Your Coursera session has expired.")
                 self._download_job(job, cancel)
         except Exception as exc:  # noqa: BLE001 - every failure ends the job, typed
             error = engine.map_engine_error(exc)

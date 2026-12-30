@@ -405,12 +405,12 @@
       {
         "title": "Typed session check (roadmap 3.1, M-2)",
         "description": "check_session() returns valid | expired | network_error; run on connect, before each job, on demand, also for cached courses.",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           20
         ],
-        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. File: services/auth_service.py.\n\n[2026-12-30T11:12:18-05:00] Carried into M4 from earlier reports: (a) 24-hour expiry given to session cookies (docs/reports/M2_R2_CORRECTIONS.md): decide with the session check; (b) Windows CI test for the scratch folder's access list (docs/evidence/m3-r1/finding-dispositions.md: add with M4 auth hardening).",
+        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. File: services/auth_service.py.\n\n[2026-12-30T11:12:18-05:00] Carried into M4 from earlier reports: (a) 24-hour expiry given to session cookies (docs/reports/M2_R2_CORRECTIONS.md): decide with the session check; (b) Windows CI test for the scratch folder's access list (docs/evidence/m3-r1/finding-dispositions.md: add with M4 auth hardening).\n\n[2026-12-30T13:16:47-05:00] plan: files services/auth_service.py, jobs.py, tests/unit/test_auth_service.py, tests/conftest.py. check_cookies() makes one memberships request: 401/403 or no usable CAUTH = expired; connection error, timeout, 429, 5xx, redirect = network_error; HTTP 200 = valid even if the course list is unreadable. check_session(store) records the result; connect_* run it; JobManager runs it before every job (default check built from the job cookies, so it cannot be left out by omission). On network_error the job proceeds: nothing is known, and Coursera still enforces the session. conftest gets a guard that refuses non-loopback requests, because connect now sends one.\n\n[2026-12-30T13:17:50-05:00] done: check_cookies/check_session in services/auth_service.py; connect_from_browser and connect_manual run the check and return its result; JobManager checks before every job, cached courses included. Carried items: (a) 24-hour stamp on session cookies KEPT: it exists only in the deleted temporary file, is rebuilt at each crawl, and the in-memory cookie the check uses stays a session cookie (test_m2_r2 asserts it); it cannot extend a sign-in, Coursera decides that. (b) Windows CI test for the scratch folder access list added to test_m2_r4_private_files.py; it cannot run on Linux, result to be read from CI. Residual: a trickling reply to the check is bounded per read only, like the crawl (task 43). conftest now refuses non-loopback requests in every test.",
         "testStrategy": ".venv/Scripts/python.exe -m pytest -q tests/unit/test_auth_service.py",
         "complexity": 4,
         "review": true,
@@ -1009,7 +1009,7 @@
         }
       ],
       "created": "2026-11-16",
-      "updated": "2026-12-30T11:12:18-05:00",
+      "updated": "2026-12-30T13:17:51-05:00",
       "goal": "Reliable local download manager (FastAPI + plain HTML/JS, Windows, 127.0.0.1 only) for Coursera material the user's own account is enrolled in.",
       "non_goals": [
         "No bypassing Coursera auth, enrollment, paywalls or DRM",
