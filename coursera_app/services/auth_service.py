@@ -26,7 +26,9 @@ MEMBERSHIPS_URL = (
 )
 TIMEOUT = (netguard.CONNECT_TIMEOUT, 30)  # connect, read seconds
 CHECK_DEADLINE = 45.0  # wall-clock limit for the whole memberships reply
-_SCHEME = "https"  # tests on the loopback fake server override this; nothing else does
+# Tests and the demo, which talk to the loopback fake server, override these two; nothing else does.
+_SCHEME = "https"
+_MANUAL_DOMAIN = ".coursera.org"
 
 
 class SessionStore:
@@ -62,8 +64,8 @@ class SessionStore:
         cauth = (cauth or "").strip()
         if not cauth:
             raise AuthExpired("A CAUTH value is required.")
-        cookie = {"name": "CAUTH", "value": cauth, "domain": ".coursera.org", "path": "/",
-                  "secure": True, "expires": 0}
+        cookie = {"name": "CAUTH", "value": cauth, "domain": _MANUAL_DOMAIN, "path": "/",
+                  "secure": _SCHEME == "https", "expires": 0}
         if not security.clean_cookie(cookie):
             raise AuthExpired("That CAUTH value contains characters a cookie cannot hold.")
         self._replace([cookie], "manual")

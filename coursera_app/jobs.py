@@ -104,7 +104,13 @@ class JobManager:
         os.makedirs(os.path.dirname(self.db_path), exist_ok=True)
         self._lock_fd: int | None = os.open(self.db_path + ".lock", os.O_RDWR | os.O_CREAT, 0o600)
         try:
-            if not tmpstore._try_lock(self._lock_fd):
+            try:
+                locked = tmpstore._try_lock(self._lock_fd)
+            except OSError as exc:
+                raise StorageError(
+                    f"File locking does not work in {os.path.dirname(self.db_path)}."
+                ) from exc
+            if not locked:
                 raise StorageError("Another copy of the app is already using this database.")
             db.connect(self.db_path).close()
             self._recover()

@@ -228,6 +228,11 @@ class _Fetch:
             session.get(self.url, stream=True, timeout=self.timeout, headers=headers) as r,
         ):
             guard.disarm()  # from here the minimum-progress rule applies
+            if guard.reason or self.cancel.is_set():
+                # Aborted while the headers were arriving: what did arrive cannot be trusted.
+                if self.cancel.is_set():
+                    return ItemResult(self.path, "cancelled", bytes_done=_size(self.part))
+                raise _Retry("timeout")
             status = r.status_code
             if status == 206 and resumable:
                 return self.resume(r, meta, offset)
