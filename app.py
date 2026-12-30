@@ -218,6 +218,13 @@ if st.button("Download", disabled=not selected_types):
         else:
             status.update(label="Download finished", state="complete", expanded=True)
             st.success(summary)
+        if result["unverified"]:
+            st.info(
+                f"Unverified: {result['unverified']} existing file(s) were kept but could not "
+                "be checked against the server."
+            )
+            for name in result["unverified_files"]:
+                st.write(f"- {name}")
     except AppError as exc:  # typed errors from engine.py (roadmap 2.1), incl. InvalidSlug
         status.update(label="Download failed", state="error", expanded=True)
         st.error(f"{exc.message} {exc.hint}".strip())

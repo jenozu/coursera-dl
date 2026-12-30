@@ -3,7 +3,7 @@
 Generated from `.taskmaster/tasks/tasks.json` (the source of truth). Never edit by hand; regenerate with
 `python .taskmaster/render_tasks_md.py`.
 
-**Progress: 13/41 tasks done.**
+**Progress: 22/41 tasks done.**
 
 ## Phase 0 - Prep
 
@@ -52,37 +52,37 @@ Generated from `.taskmaster/tasks/tasks.json` (the source of truth). Never edit 
 - [x] **13. Phase 2 gate: ruff and pytest pass** _(after 7, 8, 9, 10, 11, 12)_\
   Free script gate before the phase PR.\
   _Test:_ python .taskmaster/run_checks.py run --only <id>
-- [>] **40. M2-R1: bounded security and reliability corrections (PR #5)** _(after 13)_\
+- [x] **40. M2-R1: bounded security and reliability corrections (PR #5)** _(after 13)_\
   Findings F01-F05 from docs/reports/M2_R1_ASSIGNMENT.md\
   _Test:_ pytest and ruff pass; independent verification of M2-R1 passes
-- [>] **41. M2-R2: residual corrections (cookie expiry, Windows temp fallback, advisories)** _(after 13)_\
+- [x] **41. M2-R2: residual corrections (cookie expiry, Windows temp fallback, advisories)** _(after 13)_\
   Findings R2-01..R2-03 on top of M2-R1 (task 40)\
   _Test:_ pytest and ruff pass; independent verification passes
 
 ## Phase 3 - Download engine
 
-- [ ] **14. Robust fetch loop (roadmap 4.1)** _(after 13)_\
+- [x] **14. Robust fetch loop (roadmap 4.1)** _(after 13)_\
   Timeouts, .part streaming with atomic rename, skip complete files, Range resume, size check, backoff with jitter, Retry-After on 429, no retry on 401/403/404.\
   _Test:_ .venv/Scripts/python.exe -m pytest -q tests/unit/test_downloader.py
-  - [ ] 14.1 Streaming to .part, atomic rename, skip complete files
-  - [ ] 14.2 Range resume and Content-Length size check
-  - [ ] 14.3 Backoff with jitter, Retry-After on 429, no retry on 401/403/404, timeouts
-- [ ] **15. Job manager and SQLite schema (roadmap 2.5)** _(after 14)_\
+  - [x] 14.1 Streaming to .part, atomic rename, skip complete files
+  - [x] 14.2 Range resume and Content-Length size check
+  - [x] 14.3 Backoff with jitter, Retry-After on 429, no retry on 401/403/404, timeouts
+- [x] **15. Job manager and SQLite schema (roadmap 2.5)** _(after 14)_\
   jobs.py worker thread with cancel Event and status transitions; db.py jobs/items/events; running jobs become interrupted at startup; one job per course.\
   _Test:_ .venv/Scripts/python.exe -m pytest -q tests/unit/test_jobs_db.py
-- [ ] **16. Cancel and cleanup (roadmap 4.3)** _(after 15)_\
+- [x] **16. Cancel and cleanup (roadmap 4.3)** _(after 15)_\
   Cancel exits between chunks, leaves .part for resume, marks items cancelled, no threads left.\
   _Test:_ .venv/Scripts/python.exe -m pytest -q tests/unit/test_jobs_db.py tests/unit/test_downloader.py
-- [ ] **17. Cache refresh with JSON structure (roadmap 4.4)** _(after 13)_\
+- [x] **17. Cache refresh with JSON structure (roadmap 4.4)** _(after 13)_\
   Refresh discards cached structure; store JSON not pickle; re-gather stale tasks.\
   _Test:_ .venv/Scripts/python.exe -m pytest -q tests/unit/test_engine_new.py
-- [ ] **18. Tighten content-type classification (roadmap 4.5)** _(after 13)_\
+- [x] **18. Tighten content-type classification (roadmap 4.5)** _(after 13)_\
   Explicit documented extension table: video, subtitle, pdf, reading/html, other.\
   _Test:_ .venv/Scripts/python.exe -m pytest -q tests/unit/test_engine_new.py
-- [ ] **19. End-to-end test against the fake server** _(after 15, 16, 17, 18)_\
+- [x] **19. End-to-end test against the fake server** _(after 15, 16, 17, 18)_\
   crawl, gather, download, verify files in under 30 s.\
   _Test:_ .venv/Scripts/python.exe -m pytest -q tests/integration
-- [ ] **20. Phase 3 gate: ruff and pytest pass** _(after 14, 15, 16, 17, 18, 19)_\
+- [x] **20. Phase 3 gate: ruff and pytest pass** _(after 14, 15, 16, 17, 18, 19)_\
   Free script gate before the phase PR.\
   _Test:_ python .taskmaster/run_checks.py run --only <id>
 

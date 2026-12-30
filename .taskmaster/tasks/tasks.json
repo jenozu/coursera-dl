@@ -243,12 +243,12 @@
       {
         "title": "Robust fetch loop (roadmap 4.1)",
         "description": "Timeouts, .part streaming with atomic rename, skip complete files, Range resume, size check, backoff with jitter, Retry-After on 429, no retry on 401/403/404.",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           13
         ],
-        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. Files: coursera_app/downloader.py, tests/unit/test_downloader.py, tests/fake_coursera.py.",
+        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. Files: coursera_app/downloader.py, tests/unit/test_downloader.py, tests/fake_coursera.py.\n\n[2026-12-29T19:08:36-05:00] plan (M3, built in one cloud session; no builder/verifier subagents): downloader.py (resume sidecar, Range/Content-Range, retries, Retry-After), cache.py (JSON manifest and structure cache), engine.py (crawl in private staging so no pickle is read from the download folder; engine reading files copied through path rules), services/download_service.py (shared download loop, one re-gather), db.py, schema.sql, jobs.py, tests.\n\n[2026-12-29T19:28:00-05:00] testStrategy: pytest tests/unit/test_downloader.py -> 36 passed in 3.33s. Lead-built, no verifier subagent.\n\n[2026-12-29T20:32:20-05:00] M3-R1: corrected F1 F2 F11 from the independent verification; see docs/evidence/m3-r1/finding-dispositions.md",
         "testStrategy": ".venv/Scripts/python.exe -m pytest -q tests/unit/test_downloader.py",
         "complexity": 7,
         "review": true,
@@ -258,9 +258,9 @@
           {
             "title": "Streaming to .part, atomic rename, skip complete files",
             "description": "Skip/atomic tests in tests/unit/test_downloader.py pass.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
-            "details": "",
+            "details": "[2026-12-29T19:27:56-05:00] verified: tests/unit/test_downloader.py",
             "testStrategy": ".venv/Scripts/python.exe -m pytest -q tests/unit/test_downloader.py",
             "complexity": 4,
             "id": 1
@@ -268,9 +268,9 @@
           {
             "title": "Range resume and Content-Length size check",
             "description": "Disconnect mid-body then resume completes byte-identically against the fake server.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
-            "details": "",
+            "details": "[2026-12-29T19:27:56-05:00] verified: tests/unit/test_downloader.py",
             "testStrategy": ".venv/Scripts/python.exe -m pytest -q tests/unit/test_downloader.py",
             "complexity": 5,
             "id": 2
@@ -278,9 +278,9 @@
           {
             "title": "Backoff with jitter, Retry-After on 429, no retry on 401/403/404, timeouts",
             "description": "429 with Retry-After waits and succeeds; slow server times out and retries.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
-            "details": "",
+            "details": "[2026-12-29T19:27:56-05:00] verified: tests/unit/test_downloader.py",
             "testStrategy": ".venv/Scripts/python.exe -m pytest -q tests/unit/test_downloader.py",
             "complexity": 5,
             "id": 3
@@ -290,12 +290,12 @@
       {
         "title": "Job manager and SQLite schema (roadmap 2.5)",
         "description": "jobs.py worker thread with cancel Event and status transitions; db.py jobs/items/events; running jobs become interrupted at startup; one job per course.",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           14
         ],
-        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. Files: coursera_app/jobs.py, db.py, schema.sql.",
+        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. Files: coursera_app/jobs.py, db.py, schema.sql.\n\n[2026-12-29T19:28:07-05:00] testStrategy: pytest tests/unit/test_jobs_db.py -> 18 passed in 2.23s.\n\n[2026-12-29T20:32:20-05:00] M3-R1: corrected F7 from the independent verification; see docs/evidence/m3-r1/finding-dispositions.md",
         "testStrategy": ".venv/Scripts/python.exe -m pytest -q tests/unit/test_jobs_db.py",
         "complexity": 6,
         "review": true,
@@ -306,12 +306,12 @@
       {
         "title": "Cancel and cleanup (roadmap 4.3)",
         "description": "Cancel exits between chunks, leaves .part for resume, marks items cancelled, no threads left.",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           15
         ],
-        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. ",
+        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first.\n\n[2026-12-29T19:28:13-05:00] testStrategy: pytest tests/unit/test_jobs_db.py tests/unit/test_downloader.py -> 54 passed in 5.46s.\n\n[2026-12-29T20:32:20-05:00] M3-R1: corrected F2 F4 F6 from the independent verification; see docs/evidence/m3-r1/finding-dispositions.md",
         "testStrategy": ".venv/Scripts/python.exe -m pytest -q tests/unit/test_jobs_db.py tests/unit/test_downloader.py",
         "complexity": 4,
         "phase": 3,
@@ -321,12 +321,12 @@
       {
         "title": "Cache refresh with JSON structure (roadmap 4.4)",
         "description": "Refresh discards cached structure; store JSON not pickle; re-gather stale tasks.",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           13
         ],
-        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. File: engine.py. No pickle.load in our code.",
+        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. File: engine.py. No pickle.load in our code.\n\n[2026-12-29T19:28:03-05:00] testStrategy: pytest tests/unit/test_engine_new.py + test_cache.py -> 63 passed in 2.78s. dl_coursera 1.1.0 was not evaluated: the pinned 1.0.1 is kept and its crawl runs in a private scratch folder, so none of its caches is ever read.\n\n[2026-12-29T20:32:20-05:00] M3-R1: corrected F5 from the independent verification; see docs/evidence/m3-r1/finding-dispositions.md",
         "testStrategy": ".venv/Scripts/python.exe -m pytest -q tests/unit/test_engine_new.py",
         "complexity": 4,
         "phase": 3,
@@ -336,12 +336,12 @@
       {
         "title": "Tighten content-type classification (roadmap 4.5)",
         "description": "Explicit documented extension table: video, subtitle, pdf, reading/html, other.",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           13
         ],
-        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. File: engine.py.",
+        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. File: engine.py.\n\n[2026-12-29T19:28:04-05:00] testStrategy: pytest tests/unit/test_engine_new.py -> 38 passed in 0.42s.\n\n[2026-12-29T20:32:20-05:00] M3-R1: corrected F8 from the independent verification; see docs/evidence/m3-r1/finding-dispositions.md",
         "testStrategy": ".venv/Scripts/python.exe -m pytest -q tests/unit/test_engine_new.py",
         "complexity": 3,
         "phase": 3,
@@ -351,7 +351,7 @@
       {
         "title": "End-to-end test against the fake server",
         "description": "crawl, gather, download, verify files in under 30 s.",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           15,
@@ -359,7 +359,7 @@
           17,
           18
         ],
-        "details": "Un-skip tests/integration/test_end_to_end.py (roadmap 7.1/7.2).",
+        "details": "Un-skip tests/integration/test_end_to_end.py (roadmap 7.1/7.2).\n\n[2026-12-29T19:28:15-05:00] testStrategy: pytest tests/integration -> 4 passed in 1.59s.",
         "testStrategy": ".venv/Scripts/python.exe -m pytest -q tests/integration",
         "complexity": 4,
         "phase": 3,
@@ -369,7 +369,7 @@
       {
         "title": "Phase 3 gate: ruff and pytest pass",
         "description": "Free script gate before the phase PR.",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           14,
@@ -379,7 +379,7 @@
           18,
           19
         ],
-        "details": "",
+        "details": "[2026-12-29T19:36:19-05:00] script check passed: 2 command(s), 15.1s, no model used\n\n[2026-12-29T20:32:20-05:00] script check passed: 2 command(s), 21.5s, no model used",
         "testStrategy": "python .taskmaster/run_checks.py run --only <id>",
         "complexity": 3,
         "runner": "script",
@@ -799,12 +799,12 @@
       {
         "title": "M2-R1: bounded security and reliability corrections (PR #5)",
         "description": "Findings F01-F05 from docs/reports/M2_R1_ASSIGNMENT.md",
-        "status": "in-progress",
+        "status": "done",
         "priority": "high",
         "dependencies": [
           13
         ],
-        "details": "[2026-12-29T17:01:29-05:00] F01-F05 reproduced and fixed (code 5fe6ef3); gate 13 rerun PASS; see docs/reports/M2_R1_CORRECTIONS.md. Stays open until independent verification.",
+        "details": "[2026-12-29T17:01:29-05:00] F01-F05 reproduced and fixed (code 5fe6ef3); gate 13 rerun PASS; see docs/reports/M2_R1_CORRECTIONS.md. Stays open until independent verification.\n\n[2026-12-29T19:08:35-05:00] Reconciled at M3 preflight: owner states final independent M2-R2 verification PASSED at b5b4dc1 (M3 assignment, 2026-12-29); PR #5 merged as 44db33f; post-merge CI run 52642115271 green. No M2-R2 verification report was found in the repo branches, so this close rests on the owner statement.",
         "testStrategy": "pytest and ruff pass; independent verification of M2-R1 passes",
         "complexity": 6,
         "review": true,
@@ -815,12 +815,12 @@
       {
         "title": "M2-R2: residual corrections (cookie expiry, Windows temp fallback, advisories)",
         "description": "Findings R2-01..R2-03 on top of M2-R1 (task 40)",
-        "status": "in-progress",
+        "status": "done",
         "priority": "high",
         "dependencies": [
           13
         ],
-        "details": "[2026-12-29T17:13:59-05:00] plan: security.py, engine.py, tmpstore.py; tests/unit/test_m2_r2.py; verify against dl_coursera loader; advisories documented, no major upgrades without owner approval\n\n[2026-12-29T17:19:09-05:00] R2-01, R2-02 fixed (code 5194c7a), R2-03 documented; gate 13 PASS; CI green. Open until independent verification.\n\n[2026-12-29T17:50:56-05:00] Owner approved pytest>=9.0.3 and setuptools>=84.1.0; applied (aace0b6). CI green 4/4, audit pillow only. Gate 13 PASS. Windows 3.11.9 inherits ACL from a permissive LOCALAPPDATA: assessed non-blocking. Awaiting verification.\n\n[2026-12-29T18:11:45-05:00] Owner rejected the LOCALAPPDATA limitation. winsec.py: owner-only DACL, verified before write (b4fe332). CI 4/4 green, gate 13 PASS. Awaiting verification.",
+        "details": "[2026-12-29T17:13:59-05:00] plan: security.py, engine.py, tmpstore.py; tests/unit/test_m2_r2.py; verify against dl_coursera loader; advisories documented, no major upgrades without owner approval\n\n[2026-12-29T17:19:09-05:00] R2-01, R2-02 fixed (code 5194c7a), R2-03 documented; gate 13 PASS; CI green. Open until independent verification.\n\n[2026-12-29T17:50:56-05:00] Owner approved pytest>=9.0.3 and setuptools>=84.1.0; applied (aace0b6). CI green 4/4, audit pillow only. Gate 13 PASS. Windows 3.11.9 inherits ACL from a permissive LOCALAPPDATA: assessed non-blocking. Awaiting verification.\n\n[2026-12-29T18:11:45-05:00] Owner rejected the LOCALAPPDATA limitation. winsec.py: owner-only DACL, verified before write (b4fe332). CI 4/4 green, gate 13 PASS. Awaiting verification.\n\n[2026-12-29T19:08:35-05:00] Reconciled at M3 preflight: owner states final independent M2-R2 verification PASSED at b5b4dc1 (M3 assignment, 2026-12-29); PR #5 merged as 44db33f; post-merge CI run 52642115271 green. No M2-R2 verification report was found in the repo branches, so this close rests on the owner statement.",
         "testStrategy": "pytest and ruff pass; independent verification passes",
         "complexity": 5,
         "review": true,
@@ -871,7 +871,7 @@
         }
       ],
       "created": "2026-11-16",
-      "updated": "2026-12-29T18:11:45-05:00",
+      "updated": "2026-12-29T20:32:20-05:00",
       "goal": "Reliable local download manager (FastAPI + plain HTML/JS, Windows, 127.0.0.1 only) for Coursera material the user's own account is enrolled in.",
       "non_goals": [
         "No bypassing Coursera auth, enrollment, paywalls or DRM",

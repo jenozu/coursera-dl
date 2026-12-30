@@ -48,3 +48,14 @@ def cookies():
             "value": "fake-token",
         }
     ]
+
+
+@pytest.fixture
+def course_server(fake_coursera, monkeypatch, loopback_cookies):
+    """The fake server standing in for the whole site, so the real dl_coursera crawl runs."""
+    from dl_coursera import Crawler, define
+
+    monkeypatch.setattr(define, "URL_ROOT", fake_coursera.base_url)
+    monkeypatch.setattr(Crawler, "URL_ROOT", fake_coursera.base_url)
+    fake_coursera.add_lecture("Intro")
+    return fake_coursera

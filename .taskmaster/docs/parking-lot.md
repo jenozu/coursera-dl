@@ -13,3 +13,5 @@ Ideas that are not part of the current plan. Append only; review at milestone en
 2026-12-29: engine drops expires=0 cookies; FIXED in M2-R2 (task 41)
 2026-12-29: settings.save_settings can raise raw OSError; dl_coursera gather writes reading files without path rules; app.py connect handlers show str(exc) (M2-R1 report 5)
 2026-12-29: reassess pillow CVE-2026-137940 when 13.1.0 is on PyPI (before M3 closes); pytest advisory needs the <9 pin lifted
+2026-12-29: dl_coursera crawl has no request timeouts and cannot be cancelled mid-crawl (found in M3)
+2026-12-29: dl_coursera 1.0.1 does not list notebook items (M3); evaluate 1.1.0 separately

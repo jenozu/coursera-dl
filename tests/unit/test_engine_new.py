@@ -28,25 +28,26 @@ pytestmark = pytest.mark.unit
 APP = Path(__file__).resolve().parents[2] / "coursera_app"
 
 
-@pytest.mark.skip(reason="roadmap 4.5 (task 18)")
-@pytest.mark.parametrize("name", ["a.mp4", "a.srt", "a.pdf", "a.html", "a.ipynb", "noext"])
-def test_classify_table(name):
+@pytest.mark.parametrize(
+    ("name", "kind"),
+    [
+        ("a.mp4", "video"), ("a.webm", "video"), ("A.MP4", "video"),
+        ("a.srt", "subtitle"), ("a.vtt", "subtitle"), ("a.pdf", "pdf"),
+        ("a.html", "reading"), ("a.htm", "reading"), ("a.ipynb", "notebook"),
+        ("a.zip", "other"), ("a.pptx", "other"), ("a.mp4.exe", "other"),
+        ("noext", "other"), (".pdf", "other"), ("a.", "other"),
+    ],
+)
+def test_classify_table(name, kind):
     """Each extension maps to the documented kind; extensionless is 'other'."""
+    assert engine.classify(name) == kind
 
 
-@pytest.mark.skip(reason="roadmap 4.4 / 4.5 (tasks 17-19)")
-def test_second_run_downloads_new_selection():
-    """Run 1 videos, run 2 PDFs on the same course: both sets exist (audit C-1)."""
-
-
-@pytest.mark.skip(reason="roadmap 4.4 / 4.5 (tasks 17-19)")
-def test_stale_failed_list_file_is_ignored():
-    """A leftover download.dl_tasks_failed.json has no effect on selection."""
-
-
-@pytest.mark.skip(reason="roadmap 4.5 (task 18)")
-def test_selecting_only_video_writes_no_reading_html():
-    """Or the behavior is explicitly documented and surfaced in the UI (audit M-7)."""
+def test_select_keeps_order_and_only_asked_kinds():
+    tasks = [engine.Task("u", n, engine.classify(n)) for n in ["b.pdf", "a.mp4", "c.zip", "a.pdf"]]
+    assert [t.path for t in engine.select(tasks, ["pdf"])] == ["b.pdf", "a.pdf"]
+    assert [t.path for t in engine.select(tasks, ["other", "video"])] == ["a.mp4", "c.zip"]
+    assert engine.select(tasks, []) == []
 
 
 class _Cancelled(BaseException):

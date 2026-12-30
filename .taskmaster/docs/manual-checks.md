@@ -52,3 +52,22 @@ Tasks 7, 11, 12 changed crawl, cookie-file location and file naming. Status: NOT
 Expected: the summary shows counts; files land under the course folder with readable names; afterwards
 `%LOCALAPPDATA%\coursera-downloader\tmp` (moved there by M2-R1) holds no `coursera_*` files.
 Try it once from the browser and, if convenient, once with manual CAUTH (fixed in M2-R2, untested live).
+
+### M3 - Repeat download and resume through the legacy app (2026-12-29)
+Status: NOT YET PERFORMED.
+1. On Windows, download videos for one course you are enrolled in. Close the app part way through.
+2. Start it again and repeat the same selection; then repeat once more after it finishes.
+Expected: the second run completes the interrupted file (no `.part` left); the third run reports files as
+skipped. Note whether videos or subtitles are downloaded again, or listed as "unverified".
+
+### M3 - Deep course titles without long-path support (2026-12-29)
+Status: NOT YET PERFORMED. CI runners have long paths enabled, so this is untested on an ordinary machine.
+1. With a course that has long module and lesson titles, download readings or PDFs.
+Expected: no storage error; files appear under the course folder.
+
+
+### M3 - Two tabs on one course (2026-12-29)
+Status: NOT YET PERFORMED.
+1. On Windows, open the app in two browser tabs and start the same course in both, a few seconds apart.
+Expected: the second tab waits, then reports the files as skipped; all files open correctly. Then close the
+app during a download, start it again and repeat: it must not stay waiting.

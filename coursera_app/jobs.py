@@ -1,25 +1,371 @@
-"""In-process job manager (roadmap 2.5).
+"""In-process job manager (roadmap 2.5, 4.3).
 
 One worker thread, one job at a time, a ``threading.Event`` per job for cancel.
-Status: queued, crawling, downloading, done, done_with_errors, failed, cancelled, interrupted.
-On startup, jobs left in ``crawling``/``downloading`` become ``interrupted``.
+
+    queued -> crawling -> downloading -> done | done_with_errors
+    queued | crawling | downloading -> cancelled
+    crawling | downloading -> failed | interrupted
+
+On startup, jobs left in ``crawling``/``downloading`` become ``interrupted``. Queued jobs stay
+queued until ``start``. Cookies are asked for when a job runs and are never written here; no
+URL is stored. A second manager on the same database is refused.
 """
 
 from __future__ import annotations
 
+import json
+import logging
+import os
+import sqlite3
+import threading
+import time
+from collections.abc import Callable, Sequence
+
+from coursera_app import db, engine, tmpstore
+from coursera_app.downloader import ItemResult, download_one, url_id
+from coursera_app.errors import AppError, StorageError
+from coursera_app.locks import course_lock
+from coursera_app.logging_setup import redact
+from coursera_app.security import safe_course_dir, validate_slug
+from coursera_app.services.download_service import run_downloads, summarize
+from coursera_app.settings import KNOWN_TYPES
+
+log = logging.getLogger(__name__)
+
+TRANSITIONS = {
+    "queued": {"crawling", "cancelled"},
+    "crawling": {"downloading", "failed", "cancelled", "interrupted"},
+    "downloading": {"done", "done_with_errors", "failed", "cancelled", "interrupted"},
+}
+RUNNING = ("crawling", "downloading")
+RETRYABLE = ("done_with_errors", "failed", "cancelled", "interrupted")
+_MAX_EVENTS = 5000
+_PROGRESS_SECONDS = 0.5
+
+
+class JobError(ValueError):
+    """The request does not fit the job's current state."""
+
 
 class JobManager:
-    def __init__(self, db_path: str = "data/app.db") -> None:
-        raise NotImplementedError("roadmap 2.5")
+    def __init__(
+        self,
+        db_path: str = "data/app.db",
+        *,
+        cookies: Callable[[], Sequence[dict]],
+        download_dir: str,
+        max_age: float | None = None,
+        download: Callable[..., ItemResult] = download_one,
+    ) -> None:
+        self.db_path = os.path.abspath(db_path)
+        self.download_dir = os.path.abspath(download_dir)
+        self._cookies = cookies
+        self._max_age = engine.cache.MAX_AGE_SECONDS if max_age is None else max_age
+        self._download = download
+        self._mutex = threading.Lock()  # guards claiming, cancelling and _current
+        self._current: tuple[int, threading.Event] | None = None
+        self._wake = threading.Event()
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+        os.makedirs(os.path.dirname(self.db_path), exist_ok=True)
+        self._lock_fd: int | None = os.open(self.db_path + ".lock", os.O_RDWR | os.O_CREAT, 0o600)
+        try:
+            if not tmpstore._try_lock(self._lock_fd):
+                raise StorageError("Another copy of the app is already using this database.")
+            db.connect(self.db_path).close()
+            self._recover()
+            engine.sweep_cookie_files()
+        except BaseException:
+            self._release()
+            raise
+
+    # ---------- public ----------
+
+    def start(self) -> None:
+        if self._lock_fd is None:
+            raise JobError("This job manager has been shut down.")
+        if self._thread is None:
+            self._thread = threading.Thread(target=self._work, name="jobs", daemon=True)
+            self._thread.start()
 
     def submit(self, slug: str, types: list[str]) -> int:
-        raise NotImplementedError("roadmap 2.5")
+        """Queue a job. The same course and selection already waiting is returned, not repeated."""
+        validate_slug(slug)
+        wanted = sorted(set(types))
+        if not wanted or set(wanted) - KNOWN_TYPES:
+            raise JobError(f"Choose at least one of: {', '.join(sorted(KNOWN_TYPES))}")
+        with db.transaction(self.db_path) as conn:
+            waiting = conn.execute(
+                "SELECT id FROM jobs WHERE status = 'queued' AND slug = ? AND types_json = ?",
+                (slug, json.dumps(wanted)),
+            ).fetchone()
+            if waiting:
+                return waiting["id"]
+            job_id = conn.execute(
+                "INSERT INTO jobs (slug, types_json) VALUES (?, ?)", (slug, json.dumps(wanted))
+            ).lastrowid
+            self._event(conn, job_id, "info", "queued")
+        self._wake.set()
+        return job_id
 
-    def cancel(self, job_id: int) -> None:
-        raise NotImplementedError("roadmap 4.3")
+    def cancel(self, job_id: int) -> bool:
+        """Cancel a queued or running job. False if there was nothing left to cancel."""
+        with self._mutex:
+            if self._current and self._current[0] == job_id:
+                self._current[1].set()
+                return True
+            with db.transaction(self.db_path) as conn:
+                row = conn.execute("SELECT status FROM jobs WHERE id = ?", (job_id,)).fetchone()
+                if row is None or row["status"] != "queued":
+                    return False
+                self._move(conn, job_id, "cancelled")
+        return True
 
     def retry_failed(self, job_id: int) -> int:
-        raise NotImplementedError("roadmap 2.5")
+        """Queue the same course and selection again; files already complete are skipped."""
+        job = self.job(job_id)
+        if job is None or job["status"] not in RETRYABLE:
+            raise JobError("Only a finished job with something left to do can be retried.")
+        return self.submit(job["slug"], json.loads(job["types_json"]))
 
-    def shutdown(self) -> None:
-        raise NotImplementedError("roadmap 2.5")
+    def shutdown(self, timeout: float = 45.0) -> bool:
+        """Stop the worker; a running job becomes ``interrupted``. False if it did not stop."""
+        self._stop.set()
+        with self._mutex:
+            if self._current:
+                self._current[1].set()
+        self._wake.set()
+        if self._thread is not None:
+            self._thread.join(timeout)
+            if self._thread.is_alive():
+                log.warning("The job worker is still busy; the database stays locked.")
+                return False
+        self._release()
+        return True
+
+    def job(self, job_id: int) -> dict | None:
+        rows = self._query("SELECT * FROM jobs WHERE id = ?", (job_id,))
+        return rows[0] if rows else None
+
+    def jobs(self) -> list[dict]:
+        return self._query("SELECT * FROM jobs ORDER BY id")
+
+    def items(self, job_id: int) -> list[dict]:
+        return self._query("SELECT * FROM items WHERE job_id = ? ORDER BY id", (job_id,))
+
+    def events(self, job_id: int) -> list[dict]:
+        return self._query("SELECT * FROM events WHERE job_id = ? ORDER BY id", (job_id,))
+
+    def wait(self, job_id: int, timeout: float = 30.0) -> str:
+        """Block until the job is neither queued nor running; return its status."""
+        deadline = time.monotonic() + timeout
+        while True:
+            status = self.job(job_id)["status"]
+            if status not in ("queued", *RUNNING) or time.monotonic() > deadline:
+                return status
+            time.sleep(0.02)
+
+    # ---------- storage ----------
+
+    def _release(self) -> None:
+        if self._lock_fd is not None:
+            os.close(self._lock_fd)
+            self._lock_fd = None
+
+    def _query(self, sql: str, args: tuple = ()) -> list[dict]:
+        conn = db.open_connection(self.db_path)
+        try:
+            return [dict(r) for r in conn.execute(sql, args)]
+        finally:
+            conn.close()
+
+    def _event(self, conn: sqlite3.Connection, job_id: int, level: str, message: str) -> None:
+        last = conn.execute(
+            "INSERT INTO events (level, job_id, message) VALUES (?, ?, ?)",
+            (level, job_id, redact(message)),
+        ).lastrowid
+        conn.execute("DELETE FROM events WHERE id <= ?", (last - _MAX_EVENTS,))
+
+    def _move(
+        self,
+        conn: sqlite3.Connection,
+        job_id: int,
+        to: str,
+        code: str | None = None,
+        message: str | None = None,
+    ) -> None:
+        old = conn.execute("SELECT status FROM jobs WHERE id = ?", (job_id,)).fetchone()["status"]
+        if to not in TRANSITIONS.get(old, ()):
+            raise JobError(f"A job cannot go from {old} to {to}.")
+        conn.execute(
+            "UPDATE jobs SET status = ?, error_code = ?, error_msg = ?, "
+            "started_at = CASE WHEN ? = 'crawling' THEN datetime('now') ELSE started_at END, "
+            "finished_at = CASE WHEN ? THEN datetime('now') END WHERE id = ?",
+            (to, code, redact(message) if message else None, to, to not in TRANSITIONS, job_id),
+        )
+        self._event(conn, job_id, "error" if to == "failed" else "info", code or to)
+
+    def _end(self, job_id: int, to: str, code: str | None = None, message: str | None = None):
+        """Move to a final state and settle every item that had not finished."""
+        item_status = to if to in ("cancelled", "interrupted") else "failed"
+        with db.transaction(self.db_path) as conn:
+            conn.execute(
+                "UPDATE items SET status = ?, error_code = ? "
+                "WHERE job_id = ? AND status IN ('queued', 'downloading')",
+                (item_status, code, job_id),
+            )
+            self._move(conn, job_id, to, code, message)
+
+    def _recover(self) -> None:
+        with db.transaction(self.db_path) as conn:
+            rows = conn.execute(
+                "SELECT id FROM jobs WHERE status IN ('crawling', 'downloading')"
+            ).fetchall()
+            for row in rows:
+                conn.execute(
+                    "UPDATE items SET status = 'interrupted' "
+                    "WHERE job_id = ? AND status IN ('queued', 'downloading')",
+                    (row["id"],),
+                )
+                self._move(conn, row["id"], "interrupted")
+
+    # ---------- worker ----------
+
+    def _claim(self) -> tuple[dict, threading.Event] | None:
+        with self._mutex:
+            if self._stop.is_set():
+                return None
+            # Only this thread runs jobs, so a row still "running" here lost its final write.
+            self._recover()
+            with db.transaction(self.db_path) as conn:
+                row = conn.execute(
+                    "SELECT * FROM jobs WHERE status = 'queued' ORDER BY id LIMIT 1"
+                ).fetchone()
+                if row is None:
+                    return None
+                self._move(conn, row["id"], "crawling")
+            cancel = threading.Event()
+            self._current = (row["id"], cancel)
+            return dict(row), cancel
+
+    def _work(self) -> None:
+        while not self._stop.is_set():
+            self._wake.clear()
+            try:
+                claimed = self._claim()
+                if claimed:
+                    self._run(*claimed)
+                    continue
+            except Exception as exc:  # noqa: BLE001 - the worker must survive a database error
+                log.error("The job worker hit an error (%s).", type(exc).__name__)
+                self._stop.wait(1)
+            finally:
+                with self._mutex:
+                    self._current = None
+            self._wake.wait(1)
+
+    def _stopped_state(self) -> str:
+        return "interrupted" if self._stop.is_set() else "cancelled"
+
+    def _run(self, job: dict, cancel: threading.Event) -> None:
+        job_id = job["id"]
+        try:
+            os.makedirs(self.download_dir, exist_ok=True)
+            course_dir = str(safe_course_dir(self.download_dir, job["slug"]))
+            with course_lock(course_dir, cancel):  # held from the crawl to the last file
+                self._download_job(job, cancel)
+        except Exception as exc:  # noqa: BLE001 - every failure ends the job, typed
+            error = engine.map_engine_error(exc)
+            if not isinstance(exc, AppError):
+                log.error("Job %s failed (%s).", job_id, type(exc).__name__)
+            if cancel.is_set():
+                self._end(job_id, self._stopped_state())
+            else:
+                self._end(job_id, "failed", error.code, error.message)
+
+    def _download_job(self, job: dict, cancel: threading.Event) -> None:
+        job_id, slug = job["id"], job["slug"]
+        types = json.loads(job["types_json"])
+
+        partial = threading.Event()
+
+        def gather(refresh: bool = False):
+            return engine.select(
+                engine.crawl_and_gather(
+                    cookies=self._cookies(),
+                    slug=slug,
+                    output_dir=self.download_dir,
+                    refresh=refresh,
+                    reading="reading" in types,
+                    max_age=self._max_age,
+                    on_partial=partial.set,
+                    cancel=cancel,
+                ),
+                types,
+            )
+
+        tasks = gather()
+        if cancel.is_set():
+            self._end(job_id, self._stopped_state())
+            return
+        root = os.path.realpath(self.download_dir)
+        rel = {t.path: os.path.relpath(t.path, root).replace(os.sep, "/") for t in tasks}
+        with db.transaction(self.db_path) as conn:
+            conn.executemany(
+                "INSERT INTO items (job_id, url_hash, rel_path, kind) VALUES (?, ?, ?, ?)",
+                [(job_id, t.url_id or url_id(t.url), rel[t.path], t.kind) for t in tasks],
+            )
+            self._move(conn, job_id, "downloading")
+
+        written = {"at": 0.0}
+        paths = {t.path: rel[t.path] for t in tasks}
+
+        def on_start(task) -> None:
+            with db.transaction(self.db_path) as conn:
+                conn.execute(
+                    "UPDATE items SET status = 'downloading' WHERE job_id = ? AND rel_path = ?",
+                    (job_id, paths[task.path]),
+                )
+
+        def on_progress(path: str, done: int, total: int | None) -> None:
+            if time.monotonic() - written["at"] < _PROGRESS_SECONDS:
+                return
+            written["at"] = time.monotonic()
+            with db.transaction(self.db_path) as conn:
+                conn.execute(
+                    "UPDATE items SET bytes_done = ?, bytes_total = ? "
+                    "WHERE job_id = ? AND rel_path = ?",
+                    (done, total, job_id, paths[path]),
+                )
+
+        def on_result(task, result: ItemResult) -> None:
+            status = result.status
+            if status == "cancelled" and self._stop.is_set():
+                status = "interrupted"
+            with db.transaction(self.db_path) as conn:
+                conn.execute(
+                    "UPDATE items SET status = ?, error_code = ?, bytes_done = ?, "
+                    "attempts = attempts + ? WHERE job_id = ? AND rel_path = ?",
+                    (status, result.error_code, result.bytes_done, result.attempts,
+                     job_id, paths[task.path]),
+                )
+
+        results = run_downloads(
+            tasks,
+            root=root,
+            course_dir=str(safe_course_dir(self.download_dir, slug)),
+            cancel=cancel,
+            regather=lambda: gather(refresh=True),
+            download=self._download,
+            on_start=on_start,
+            on_result=on_result,
+            on_progress=on_progress,
+        )
+        state = summarize([{"status": r.status} for r in results])["state"]
+        if state == "cancelled":
+            self._end(job_id, self._stopped_state())
+        elif partial.is_set():
+            self._end(job_id, "done_with_errors", "partial_course",
+                      "Part of the course could not be read. Retry to fetch the rest.")
+        else:
+            self._end(job_id, state)

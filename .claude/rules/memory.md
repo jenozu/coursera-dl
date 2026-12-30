@@ -19,10 +19,10 @@ Never update it per task.
 ---
 
 ## Now (overwrite each time, max 6 lines)
-- M2 on `phase-2`, PR #5, NOT merged. M2-R2 done (code b4fe332); independent verification next.
-- Do not start M3 or run merge_gate: the owner approves and merges.
-- pytest 9 + setuptools upgrades done (aace0b6); only Pillow advisory left: reassess before M3 closes.
-- Manual checks NOT YET PERFORMED: 4 M1 + 2 M2 (.taskmaster/docs/manual-checks.md).
+- M3 + M3-R1 fixes on `phase-3`, PR #6 open. NOT merged: awaits independent re-check and owner approval.
+- Do not start M4, run merge_gate or tick M3 until the owner accepts. See docs/reports/M3_R1_CORRECTIONS.md.
+- Pillow CVE-2026-137940: no fixed release on PyPI at 2026-12-29 (13.0.0 is latest). Recheck before accepting M3.
+- Manual checks NOT YET PERFORMED: 4 M1 + 2 M2 + 3 M3 (.taskmaster/docs/manual-checks.md).
 
 ## Facts (stable, max 15 lines)
 - Dev machine: Windows 11, PowerShell + Git Bash, Python 3.12 venv at .venv (fine since M2 removed coursera-dl).
@@ -39,6 +39,7 @@ Never update it per task.
   haiku → sonnet → opus. Manual checks batched per phase.
 
 ## Learned / gotchas (max 15 lines, newest first)
+- Engine writes scratch trees deeper than MAX_PATH: tmpstore.long_path. CI Windows has long paths on, so it proves little.
 - CI uses default pull_request types: changing a PR's base starts no run, and there is no workflow_dispatch (close/reopen the PR to re-run).
 - engine.py is the only dl_coursera importer (test enforces it); legacy download_engine delegates to it.
 - Cookie file: tmpstore.py + winsec.py (Windows ACL, only CI can test it); engine loader drops blank/0 expiry.
