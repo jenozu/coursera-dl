@@ -14,7 +14,9 @@ feature is verified in the app the user runs.
   Four eyes-on checks deferred, not yet performed: `.taskmaster/docs/manual-checks.md`.
 - [x] M2 Backend core (roadmap 2.1–2.4, 3.3, 4.2; tasks 7–13) — on `phase-2`, PR #5 to `rebuild/fastapi`: M2-R1 and M2-R2 done, merged 2026-12-29
   merge (2026-12-29). Two eyes-on checks deferred, not yet performed: `.taskmaster/docs/manual-checks.md`.
-- [ ] M3 Download engine (implemented on `phase-3`, awaiting independent review and owner approval) · [ ] M4 Auth hardening · [ ] M5 API · [ ] M6 Web UI
+- [x] M3 Download engine (roadmap 4.1, 4.3–4.5, 2.5; tasks 14–20) — merged via PR #6 (2026-12-30, `963f6ad`); accepted after
+  independent verification (`c82450a`). Three eyes-on checks not yet performed. Record: `docs/reports/M3_ACCEPTANCE.md`.
+- [ ] M4 Auth hardening · [ ] M5 API · [ ] M6 Web UI
 - [ ] M7 Cutover and docs · [ ] M8 Live verification and release
 
 M1 changed the legacy app's download path (own download loop with per-item outcomes, slug and path checks,
