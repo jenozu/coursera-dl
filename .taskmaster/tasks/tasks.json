@@ -321,12 +321,12 @@
       {
         "title": "Cache refresh with JSON structure (roadmap 4.4)",
         "description": "Refresh discards cached structure; store JSON not pickle; re-gather stale tasks.",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           13
         ],
-        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. File: engine.py. No pickle.load in our code.",
+        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. File: engine.py. No pickle.load in our code.\n\n[2026-12-29T19:28:03-05:00] testStrategy: pytest tests/unit/test_engine_new.py + test_cache.py -> 63 passed in 2.78s. dl_coursera 1.1.0 was not evaluated: the pinned 1.0.1 is kept and its crawl runs in a private scratch folder, so none of its caches is ever read.",
         "testStrategy": ".venv/Scripts/python.exe -m pytest -q tests/unit/test_engine_new.py",
         "complexity": 4,
         "phase": 3,
@@ -336,12 +336,12 @@
       {
         "title": "Tighten content-type classification (roadmap 4.5)",
         "description": "Explicit documented extension table: video, subtitle, pdf, reading/html, other.",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           13
         ],
-        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. File: engine.py.",
+        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. File: engine.py.\n\n[2026-12-29T19:28:04-05:00] testStrategy: pytest tests/unit/test_engine_new.py -> 38 passed in 0.42s.",
         "testStrategy": ".venv/Scripts/python.exe -m pytest -q tests/unit/test_engine_new.py",
         "complexity": 3,
         "phase": 3,
@@ -871,7 +871,7 @@
         }
       ],
       "created": "2026-11-16",
-      "updated": "2026-12-29T19:28:00-05:00",
+      "updated": "2026-12-29T19:28:04-05:00",
       "goal": "Reliable local download manager (FastAPI + plain HTML/JS, Windows, 127.0.0.1 only) for Coursera material the user's own account is enrolled in.",
       "non_goals": [
         "No bypassing Coursera auth, enrollment, paywalls or DRM",

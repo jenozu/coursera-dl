@@ -8,9 +8,9 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from coursera_app import engine
-from coursera_app.downloader import ItemResult, download_one
-from coursera_app.errors import DiskError
-from coursera_app.services.download_service import summarize
+from coursera_app.downloader import download_one
+from coursera_app.security import safe_course_dir
+from coursera_app.services.download_service import run_downloads, summarize
 
 
 class DownloadEngineError(RuntimeError):
@@ -36,11 +36,17 @@ def cookies_from_cauth(cauth: str) -> list[dict]:
     ]
 
 
+def _wants_reading(selected_types: Sequence[str]) -> bool:
+    """Reading pages are written only for "Assignments / HTML" (or everything)."""
+    selected = set(selected_types or [])
+    return not selected or bool(selected & {"all", "assignment"})
+
+
 def _filter_download_tasks(tasks: Sequence[dict], selected_types: Sequence[str]) -> list[dict]:
     """Filter downloadable resources using filename extensions.
 
     HTML reading material is generated locally during the gather stage and is
-    therefore not part of this URL-download task list.
+    therefore not part of this URL-download task list (see ``_wants_reading``).
     """
 
     selected = set(selected_types or [])
@@ -88,39 +94,40 @@ def download_course(
         os.makedirs(output_dir, exist_ok=True)
     except OSError as exc:
         raise engine.map_engine_error(exc) from exc
-    tasks = engine.crawl_and_gather(cookies=cookies, slug=course_slug, output_dir=output_dir)
-    raw = [{"url": t.url, "filename": t.path} for t in tasks]
-    filtered_tasks = _filter_download_tasks(raw, selected_types)
+    def gather(refresh: bool = False):
+        return engine.crawl_and_gather(
+            cookies=cookies,
+            slug=course_slug,
+            output_dir=output_dir,
+            refresh=refresh,
+            reading=_wants_reading(selected_types),
+        )
+
+    tasks = gather()
+    by_path = {t.path: t for t in tasks}
+    filtered = _filter_download_tasks([{"filename": t.path} for t in tasks], selected_types)
 
     # Own the download step: never call dl_coursera_run.download(), which replaces
     # our task list with its stale download.dl_tasks_failed.json (audit C-1).
-    root = os.path.realpath(output_dir)
-    cancel = threading.Event()
-    results: list[ItemResult] = []
-    for task in filtered_tasks:
-        target = os.path.realpath(task["filename"])
-        try:
-            inside = os.path.commonpath([root, target]) == root
-        except ValueError:  # different drives on Windows
-            inside = False
-        if not inside:
-            results.append(ItemResult(task["filename"], "failed", "path_outside_output"))
-            continue
-        try:
-            results.append(download_one(task["url"], target, cancel=cancel))
-        except OSError as exc:
-            error = engine.map_engine_error(exc)
-            if isinstance(error, DiskError):  # every later file would fail too
-                raise error from exc
-            results.append(ItemResult(target, "failed", error.code))
+    results = run_downloads(
+        [by_path[f["filename"]] for f in filtered],
+        root=os.path.realpath(output_dir),
+        course_dir=str(safe_course_dir(output_dir, course_slug)),
+        cancel=threading.Event(),
+        regather=lambda: gather(refresh=True),
+        download=download_one,
+    )
 
     summary = summarize(
-        [{"status": r.status, "file": os.path.basename(r.path), "reason": r.error_code} for r in results]
+        [
+            {"status": r.status, "file": os.path.basename(r.path), "reason": r.error_code}
+            for r in results
+        ]
     )
     return {
         "course_slug": course_slug,
         "total_tasks": len(tasks),
-        "selected_tasks": len(filtered_tasks),
+        "selected_tasks": len(filtered),
         "succeeded": summary["downloaded"],
         "skipped": summary["skipped"],
         "failed": summary["failed"],

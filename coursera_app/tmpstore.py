@@ -10,6 +10,7 @@ from __future__ import annotations
 import contextlib
 import logging
 import os
+import shutil
 import tempfile
 import time
 from collections.abc import Mapping
@@ -22,6 +23,7 @@ log = logging.getLogger(__name__)
 PREFIX = "coursera_"
 SUFFIX = ".cookies.txt"
 LOCK_SUFFIX = ".lock"
+STAGE_SUFFIX = ".stage"
 LEGACY_DIR = os.path.join("data", "tmp")
 _ORPHAN_LOCK_AGE = 3600  # seconds; a younger lock may belong to a file being created
 _held: dict[str, int] = {}  # cookie path -> lock descriptor
@@ -155,8 +157,39 @@ def _claim(lock: str) -> tuple[bool, int | None]:
     return False, None
 
 
+@contextlib.contextmanager
+def staging(directory: str):
+    """A private scratch folder for one crawl, removed afterwards.
+
+    The engine writes signed URLs there, so it gets the same protection and crash cleanup as
+    the cookie file: it lives in the private folder and is locked while in use.
+    """
+    _private_dir(directory)
+    lock_fd, lock = tempfile.mkstemp(prefix=PREFIX, suffix=LOCK_SUFFIX, dir=directory)
+    path = lock.removesuffix(LOCK_SUFFIX) + STAGE_SUFFIX
+    try:
+        if not _try_lock(lock_fd):
+            raise StorageError("Could not lock a temporary file.")
+        os.mkdir(path)  # inside the owner-only parent; Windows children inherit its access list
+        yield path
+    finally:
+        gone = _remove_tree(path)
+        os.close(lock_fd)
+        if gone:  # otherwise the lock file stays so that a later sweep retries
+            with contextlib.suppress(OSError):
+                os.remove(lock)
+
+
+def _remove_tree(path: str) -> bool:
+    shutil.rmtree(path, ignore_errors=True)
+    if os.path.exists(path):
+        log.warning("Could not delete a temporary folder; it will be retried at next start.")
+        return False
+    return True
+
+
 def sweep(directory: str) -> int:
-    """Delete cookie files whose owner is gone. Returns how many were removed."""
+    """Delete cookie files and scratch folders whose owner is gone. Returns how many."""
     try:
         names = set(os.listdir(directory))
     except OSError:
@@ -166,14 +199,24 @@ def sweep(directory: str) -> int:
         if not name.startswith(PREFIX):
             continue
         path = os.path.join(directory, name)
-        if name.endswith(SUFFIX):
+        if name.endswith(STAGE_SUFFIX):
+            lock = path.removesuffix(STAGE_SUFFIX) + LOCK_SUFFIX
+            stale, fd = _claim(lock)
+            if not stale:
+                continue
+            deleted = _remove_tree(path)
+            removed += deleted
+        elif name.endswith(SUFFIX):
             lock = _lock_path(path)
             stale, fd = _claim(lock)
             if not stale:
                 continue
             deleted = _delete(path)
             removed += deleted
-        elif name.endswith(LOCK_SUFFIX) and name.removesuffix(LOCK_SUFFIX) + SUFFIX not in names:
+        elif name.endswith(LOCK_SUFFIX) and not names & {
+            name.removesuffix(LOCK_SUFFIX) + SUFFIX,
+            name.removesuffix(LOCK_SUFFIX) + STAGE_SUFFIX,
+        }:
             try:
                 if time.time() - os.path.getmtime(path) < _ORPHAN_LOCK_AGE:
                     continue

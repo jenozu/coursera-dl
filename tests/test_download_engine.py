@@ -1,4 +1,5 @@
 import json
+import os
 
 from coursera_app import download_engine, engine
 from coursera_app.downloader import ItemResult, download_one
@@ -16,6 +17,15 @@ def _cookies():
             "value": "token",
         }
     ]
+
+
+def _assert_private_crawl(args, download_dir):
+    """The engine crawls into a throwaway folder, so it never loads a pickle from the download
+    folder (roadmap 4.4)."""
+    outdir = args[2]
+    assert args[1] == "python-crash-course"
+    assert outdir.endswith(".stage") and outdir != str(download_dir)
+    assert not os.path.exists(outdir)
 
 
 def test_download_course_supports_three_arg_crawl(monkeypatch, tmp_path):
@@ -48,7 +58,7 @@ def test_download_course_supports_three_arg_crawl(monkeypatch, tmp_path):
         selected_types=["video"],
     )
 
-    assert seen["crawl"][1:] == ("python-crash-course", str(tmp_path))
+    _assert_private_crawl(seen["crawl"], tmp_path)
     assert seen["download"][0] == "https://example.com/video"
     assert result["selected_tasks"] == 1
     assert result["succeeded"] == 1
@@ -71,7 +81,8 @@ def test_download_course_supports_four_arg_crawl(monkeypatch, tmp_path):
         selected_types=["video"],
     )
 
-    assert seen["crawl"][1:] == ("python-crash-course", str(tmp_path), False)
+    _assert_private_crawl(seen["crawl"], tmp_path)
+    assert seen["crawl"][3] is False
 
 
 def test_download_course_creates_cache_directory(monkeypatch, tmp_path):

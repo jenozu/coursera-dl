@@ -3,7 +3,7 @@
 Generated from `.taskmaster/tasks/tasks.json` (the source of truth). Never edit by hand; regenerate with
 `python .taskmaster/render_tasks_md.py`.
 
-**Progress: 16/41 tasks done.**
+**Progress: 18/41 tasks done.**
 
 ## Phase 0 - Prep
 
@@ -73,10 +73,10 @@ Generated from `.taskmaster/tasks/tasks.json` (the source of truth). Never edit 
 - [ ] **16. Cancel and cleanup (roadmap 4.3)** _(after 15)_\
   Cancel exits between chunks, leaves .part for resume, marks items cancelled, no threads left.\
   _Test:_ .venv/Scripts/python.exe -m pytest -q tests/unit/test_jobs_db.py tests/unit/test_downloader.py
-- [ ] **17. Cache refresh with JSON structure (roadmap 4.4)** _(after 13)_\
+- [x] **17. Cache refresh with JSON structure (roadmap 4.4)** _(after 13)_\
   Refresh discards cached structure; store JSON not pickle; re-gather stale tasks.\
   _Test:_ .venv/Scripts/python.exe -m pytest -q tests/unit/test_engine_new.py
-- [ ] **18. Tighten content-type classification (roadmap 4.5)** _(after 13)_\
+- [x] **18. Tighten content-type classification (roadmap 4.5)** _(after 13)_\
   Explicit documented extension table: video, subtitle, pdf, reading/html, other.\
   _Test:_ .venv/Scripts/python.exe -m pytest -q tests/unit/test_engine_new.py
 - [ ] **19. End-to-end test against the fake server** _(after 15, 16, 17, 18)_\
