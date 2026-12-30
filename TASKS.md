@@ -100,7 +100,7 @@ Generated from `.taskmaster/tasks/tasks.json` (the source of truth). Never edit 
 - [ ] **24. Phase 4 gate: ruff and pytest pass** _(after 21, 22, 23)_\
   Free script gate before the phase PR.\
   _Test:_ python .taskmaster/run_checks.py run --only <id>
-- [ ] **48. Reassess the Pillow advisory before closing M4** _(after 21, 22, 23)_\
+- [>] **48. Reassess the Pillow advisory before closing M4** _(after 21, 22, 23)_\
   pillow 13.0.0, CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9, comes in only through streamlit (used by the legacy app). No fixed release on PyPI on 2026-12-30. Owner accepted it on 2026-12-30 for continued development only. Never suppress: no --ignore-vuln, keep the CI audit step.\
   _Test:_ .venv/Scripts/python.exe -m pip_audit -r requirements.txt output recorded; grep -rn ImageMath app.py coursera_app finds nothing
 
