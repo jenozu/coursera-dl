@@ -3,7 +3,7 @@
 Generated from `.taskmaster/tasks/tasks.json` (the source of truth). Never edit by hand; regenerate with
 `python .taskmaster/render_tasks_md.py`.
 
-**Progress: 24/48 tasks done.**
+**Progress: 25/48 tasks done.**
 
 ## Phase 0 - Prep
 
@@ -94,7 +94,7 @@ Generated from `.taskmaster/tasks/tasks.json` (the source of truth). Never edit 
 - [x] **22. Drop dependence on the engine canary course (roadmap 3.2)** _(after 21)_\
   Map engine CookiesExpiredException to AuthExpired with the app's own guidance (no cookies.txt mention).\
   _Test:_ .venv/Scripts/python.exe -m pytest -q tests/unit/test_auth_service.py tests/unit/test_engine_new.py
-- [ ] **23. Backend session lifecycle states (roadmap 3.5)** _(after 21)_\
+- [x] **23. Backend session lifecycle states (roadmap 3.5)** _(after 21)_\
   Expiry mid-queue marks remaining jobs paused:auth and they run after reconnect. UI part is in phase 6.\
   _Test:_ .venv/Scripts/python.exe -m pytest -q tests/unit/test_jobs_db.py tests/unit/test_auth_service.py
 - [ ] **24. Phase 4 gate: ruff and pytest pass** _(after 21, 22, 23)_\

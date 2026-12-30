@@ -37,6 +37,7 @@ class Env:
         kw.setdefault("cookies", lambda: [
             {"name": "CAUTH", "value": "SECRET-CAUTH", "domain": ".coursera.org"}
         ])
+        kw.setdefault("check", lambda: "valid")
         manager = jobs.JobManager(
             str(self.tmp / "data" / "app.db"), download_dir=str(self.tmp / "dl"), **kw
         )
@@ -246,20 +247,172 @@ def test_disk_full_fails_the_job(env):
     assert [i["status"] for i in m.items(job)] == ["failed", "failed"]
 
 
-def test_expired_session_fails_the_job_and_worker_survives(env):
+# roadmap 3.5: an expired sign-in pauses the queue instead of failing it
+
+
+class Sign:
+    """A sign-in whose state the test controls, standing in for the session check."""
+
+    def __init__(self, ok=True):
+        self.ok, self.checks = ok, 0
+
+    def check(self):
+        self.checks += 1
+        return "valid" if self.ok else "expired"
+
+
+def _states(manager):
+    return [(j["status"], j["paused"]) for j in manager.jobs()]
+
+
+def test_expiry_mid_queue_pauses_the_remaining_jobs_and_they_run_after_resume(env):
+    sign, expired = Sign(), []
+
+    def expire_during_first_job(url, path, **kw):
+        if not expired:
+            expired.append(True)
+            sign.ok = False  # the first job's signed addresses still work
+        return download_one(url, path, **kw)
+
+    m = env.manager(check=sign.check, download=expire_during_first_job)
+    ids = [m.submit(slug, ["video"]) for slug in ("one", "two", "three")]
+    m.start()
+    assert m.wait(ids[0]) == "done"
+    assert m.wait(ids[1]) == "queued" and m.wait(ids[2]) == "queued"
+    assert _states(m) == [("done", None), ("queued", "auth"), ("queued", "auth")]
+    assert m.job(ids[1])["error_code"] == "paused_auth" and m.job(ids[1])["finished_at"] is None
+    assert [e["message"] for e in m.events(ids[2])] == ["queued", "paused: auth"]
+    time.sleep(0.2)
+    assert sign.checks == 2 and env.crawls == ["one"]  # nothing more is attempted while paused
+
+    sign.ok = True
+    assert m.resume() == 2
+    assert m.wait(ids[1]) == "done" and m.wait(ids[2]) == "done"
+    assert _states(m) == [("done", None)] * 3
+    assert m.job(ids[1])["error_code"] is None
+
+
+@pytest.mark.parametrize("where", ["cookies", "crawl"])
+def test_expiry_raised_by_the_cookies_or_the_crawl_pauses(env, monkeypatch, where):
     state = {"ok": False}
+    real_gather = engine.crawl_and_gather
 
     def cookies():
-        if not state["ok"]:
+        if where == "cookies" and not state["ok"]:
             raise AuthExpired("Your Coursera session has expired.")
         return [{"name": "CAUTH", "value": "v", "domain": ".coursera.org"}]
 
-    m = env.manager(cookies=cookies)
+    def gather(**kw):
+        if where == "crawl" and not state["ok"]:
+            raise AuthExpired("Your Coursera session has expired.")
+        return real_gather(**kw)
+
+    monkeypatch.setattr(engine, "crawl_and_gather", gather)
+    expired = []
+    m = env.manager(cookies=cookies, on_auth_expired=lambda: expired.append(True))
     m.start()
     job = m.submit("c", ["video"])
-    assert m.wait(job) == "failed" and m.job(job)["error_code"] == "auth_expired"
+    assert m.wait(job) == "queued" and m.job(job)["paused"] == "auth" and expired == [True]
     state["ok"] = True
-    assert m.wait(m.submit("c", ["video"])) == "done"
+    m.resume()
+    assert m.wait(job) == "done"
+
+
+def test_expiry_while_refreshing_addresses_pauses_and_keeps_finished_files(env, monkeypatch):
+    state = {"ok": True, "armed": True}
+    real_gather = engine.crawl_and_gather
+
+    def gather(**kw):
+        if kw["refresh"] and not state["ok"]:
+            raise AuthExpired("Your Coursera session has expired.")
+        return real_gather(**kw)
+
+    def second_file_refused(url, path, **kw):
+        if path.endswith("b.mp4") and state["armed"]:
+            state["ok"] = state["armed"] = False
+            env.server.faults["/files/b.mp4"] = [{"status": 403}]
+        return download_one(url, path, **kw)
+
+    monkeypatch.setattr(engine, "crawl_and_gather", gather)
+    m = env.manager(download=second_file_refused)
+    m.start()
+    job = m.submit("c", ["video"])
+    assert m.wait(job) == "queued" and m.job(job)["paused"] == "auth"
+    assert [(i["status"], i["error_code"]) for i in m.items(job)] == [
+        ("done", None), ("queued", None)
+    ]
+    state["ok"] = True
+    m.resume()
+    assert m.wait(job) == "done"
+    assert [i["status"] for i in m.items(job)] == ["skipped", "done"]
+
+
+def test_cancelling_a_paused_job_settles_its_unfinished_items(env):
+    def refused(url, path, **kw):
+        raise AuthExpired("Your Coursera session has expired.")
+
+    m = env.manager(download=refused)
+    m.start()
+    job = m.submit("c", ["video"])
+    assert m.wait(job) == "queued" and m.job(job)["paused"] == "auth"
+    assert [i["status"] for i in m.items(job)] == ["queued", "queued"]
+    assert m.cancel(job)
+    assert [i["status"] for i in m.items(job)] == ["cancelled", "cancelled"]
+
+
+def test_partly_read_course_with_an_expired_sign_in_pauses(env, monkeypatch):
+    sign = Sign()
+
+    def gather(**kw):
+        sign.ok = False
+        kw["on_partial"]()
+        return []
+
+    monkeypatch.setattr(engine, "crawl_and_gather", gather)
+    m = env.manager(check=sign.check)
+    m.start()
+    job = m.submit("c", ["video"])
+    assert m.wait(job) == "queued" and m.job(job)["paused"] == "auth"
+
+
+def test_reconnect_while_the_old_sign_in_is_failing_does_not_strand_the_job(env, monkeypatch):
+    real_gather = engine.crawl_and_gather
+    attempts = []
+
+    def gather(**kw):
+        attempts.append(1)
+        if len(attempts) == 1:
+            m.resume()  # the user reconnects while this crawl is still using the old cookies
+            raise AuthExpired("Your Coursera session has expired.")
+        return real_gather(**kw)
+
+    monkeypatch.setattr(engine, "crawl_and_gather", gather)
+    m = env.manager()
+    job = m.submit("c", ["video"])
+    m.start()
+    _wait_for(lambda: m.job(job)["status"] == "done")
+    assert len(attempts) == 2
+
+
+def test_paused_job_survives_a_restart_and_can_be_cancelled(env):
+    sign = Sign(ok=False)
+    m = env.manager(check=sign.check)
+    m.start()
+    first, second = m.submit("c", ["video"]), m.submit("d", ["video"])
+    assert m.wait(first) == "queued" and m.wait(second) == "queued"
+    assert m.submit("c", ["video"]) == first  # not queued twice
+    with pytest.raises(jobs.JobError):
+        m.retry_failed(first)
+    m.shutdown()
+
+    again = env.manager(check=sign.check)
+    assert _states(again) == [("queued", "auth")] * 2
+    assert again.cancel(second) and again.job(second)["status"] == "cancelled"
+    assert again.job(second)["error_code"] is None and again.job(second)["paused"] is None
+    again.start()
+    sign.ok = True
+    assert again.resume() == 1
+    assert again.wait(first) == "done"
 
 
 def test_no_secret_reaches_the_database(env):

@@ -436,12 +436,12 @@
       {
         "title": "Backend session lifecycle states (roadmap 3.5)",
         "description": "Expiry mid-queue marks remaining jobs paused:auth and they run after reconnect. UI part is in phase 6.",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           21
         ],
-        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. Files: jobs.py, services/download_service.py.",
+        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. Files: jobs.py, services/download_service.py.\n\n[2026-12-30T13:19:44-05:00] plan: files jobs.py, services/auth_service.py, tests/unit/test_jobs_db.py, tests/unit/test_auth_service.py. No schema change and no migration: a paused job stays status 'queued' with error_code 'paused_auth'; job() and jobs() add paused='auth'; the worker skips marked rows. Expiry (pre-check, crawl, partly read crawl, or re-gather during downloads) puts the running job and every waiting job on hold; unfinished items go back to queued. resume() clears the marks; JobManager.for_session(store) calls it when a reconnect checks valid. SessionStore.status(): not_connected, connected, expired. A resume that lands while a job is failing must not leave the queue stuck.\n\n[2026-12-30T13:24:15-05:00] done: queued + error_code paused_auth (no schema change), derived paused='auth', JobManager.resume() and for_session(), SessionStore.status(). Found and fixed in self-review: cancelling a paused job left its items queued. Tests: 390 passed, 17 skipped on Linux; job, auth and M3-R1 tests repeated 15 times before the cancel fix. M5 must build the manager with JobManager.for_session so that reconnect resumes by itself.",
         "testStrategy": ".venv/Scripts/python.exe -m pytest -q tests/unit/test_jobs_db.py tests/unit/test_auth_service.py",
         "complexity": 5,
         "review": true,
@@ -1009,7 +1009,7 @@
         }
       ],
       "created": "2026-11-16",
-      "updated": "2026-12-30T13:19:04-05:00",
+      "updated": "2026-12-30T13:24:16-05:00",
       "goal": "Reliable local download manager (FastAPI + plain HTML/JS, Windows, 127.0.0.1 only) for Coursera material the user's own account is enrolled in.",
       "non_goals": [
         "No bypassing Coursera auth, enrollment, paywalls or DRM",

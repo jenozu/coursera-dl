@@ -79,7 +79,17 @@ class SessionStore:
         return [dict(c) for c in self._cookies]
 
     def status(self) -> dict:
-        raise NotImplementedError("roadmap 3.5")
+        """State for the header (roadmap 3.5). Holds no cookie value.
+
+        ``state`` is 'not_connected', 'connected' or 'expired'. ``last_check`` tells whether a
+        connected sign-in has been verified: it may be None or 'network_error'.
+        """
+        with self._lock:
+            if not self._cookies:
+                state = "not_connected"
+            else:
+                state = "expired" if self.last_check == "expired" else "connected"
+            return {"state": state, "source": self.source, "last_check": self.last_check}
 
     def on_valid(self, callback: Callable[[], object]) -> None:
         """Call ``callback`` when a check first finds the current sign-in valid."""

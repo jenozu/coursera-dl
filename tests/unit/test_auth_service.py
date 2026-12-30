@@ -233,3 +233,53 @@ def test_list_courses_uses_store_cookies(fake_coursera, loopback_cookies):
     store._cookies = loopback_cookies  # connect_manual scopes to .coursera.org only
     slugs = list_courses(store, url=f"{fake_coursera.base_url}/memberships")
     assert slugs == ["sample-course-one", "sample-course-two"]
+
+
+# roadmap 3.5: states, and reconnecting a session that jobs follow
+
+
+@responses.activate
+def test_status_follows_the_session_and_holds_no_cookie(monkeypatch):
+    monkeypatch.setattr(auth_service, "MEMBERSHIPS_URL", URL)
+    for status in (200, 401):
+        responses.add(responses.GET, URL, status=status, json={"linked": {"courses.v1": []}})
+    store = SessionStore()
+    assert store.status() == {"state": "not_connected", "source": "", "last_check": None}
+    store.connect_manual("fake-token")
+    assert store.status() == {"state": "connected", "source": "manual", "last_check": "valid"}
+    assert check_session(store) == "expired"
+    assert store.status()["state"] == "expired" and "fake-token" not in str(store.status())
+    store.disconnect()
+    assert check_session(store) == "expired"
+    assert store.status()["state"] == "not_connected"
+
+
+def test_paused_jobs_run_after_reconnecting_the_session(tmp_path, course_server, loopback_cookies):
+    """Real crawl, check and downloads against the fake server; nothing calls resume by hand."""
+    from coursera_app import browser_auth
+
+    store = SessionStore()
+    course_server.faults["/memberships"] = [{"status": 200}, {"status": 401}]
+    reader = pytest.MonkeyPatch()
+    reader.setattr(browser_auth, "read_coursera_cookies_from_browser", lambda b: loopback_cookies)
+    manager = None
+    try:
+        store.connect_from_browser("firefox")
+        manager = jobs.JobManager.for_session(
+            store, str(tmp_path / "data" / "app.db"), download_dir=str(tmp_path / "dl")
+        )
+        first = manager.submit(SLUG, ["video"])
+        second = manager.submit(SLUG, ["subtitle"])
+        manager.start()
+        assert manager.wait(first) == "queued" and manager.wait(second) == "queued"
+        assert [j["paused"] for j in manager.jobs()] == ["auth", "auth"]
+        assert store.status()["state"] == "expired"
+        assert not course_server.paths("/files/")
+
+        assert store.connect_from_browser("firefox") == "valid"
+        assert manager.wait(first) == "done" and manager.wait(second) == "done"
+        assert store.status()["state"] == "connected"
+    finally:
+        reader.undo()
+        if manager:
+            assert manager.shutdown()
