@@ -69,30 +69,51 @@ class _EngineSession(requests.Session):
     """The session dl_coursera crawls with: it always times out and stops once cancelled.
 
     Before crawling, dl_coursera tests the sign-in against a fixed course that the user may not
-    be enrolled in (roadmap 3.2). Once it has looked up the course being downloaded, that test
-    is pointed at this course instead. A specialization is never looked up that way, so its
-    crawl keeps the engine's own test.
+    be enrolled in (roadmap 3.2). Once it has looked up what is being downloaded, that test is
+    pointed at this course, or at a course of this specialization, instead.
 
-    Its worker threads share it, so the cancel event and the course are taken from the thread
-    that creates it.
+    Its worker threads share it, so the cancel event, the course and the cookies are taken from
+    the thread that creates it.
     """
 
     def __init__(self) -> None:
         super().__init__()
         self.cancel = getattr(_crawl_context, "cancel", None)
         self.slug = getattr(_crawl_context, "slug", None)
-        self.is_course = False
+        self.signed_in_with = getattr(_crawl_context, "cookies", ())
+        self.probe_slug = None
 
     def request(self, method, url, **kwargs):
         if self.cancel is not None and self.cancel.is_set():
             raise requests.ConnectionError("cancelled")
         if self.slug:
             if url == define.URL_COURSE_1(self.slug):
-                self.is_course = True
-            elif self.is_course and url == define.URL_COURSE_1(define.COURSE_0):
-                url = define.URL_COURSE_1(self.slug)
+                self.probe_slug = self.slug
+            elif self.probe_slug and url == define.URL_COURSE_1(define.COURSE_0):
+                url = define.URL_COURSE_1(self.probe_slug)
         kwargs.setdefault("timeout", REQUEST_TIMEOUT)
-        return super().request(method, url, **kwargs)
+        response = super().request(method, url, **kwargs)
+        if self.slug and url == define.URL_SPEC(self.slug):
+            self.probe_slug = _specialization_course(response, self.signed_in_with)
+        return response
+
+
+def _specialization_course(response: requests.Response, cookies: Sequence[dict]) -> str | None:
+    """A course of the specialization in ``response``, an enrolled one if there is one.
+
+    None if the reply describes no specialization.
+    """
+    try:
+        slugs = [str(c["slug"]) for c in response.json()["linked"]["courses.v1"]]
+    except (ValueError, KeyError, TypeError):
+        return None
+    if not slugs:
+        return None
+    try:
+        enrolled = set(auth_service.fetch_course_slugs(cookies, url=auth_service.MEMBERSHIPS_URL))
+    except AppError:
+        enrolled = set()
+    return next((s for s in slugs if s in enrolled), slugs[0])
 
 
 class _EngineRequests:
@@ -388,6 +409,7 @@ def _gather_locked(
             watch = _PartialCrawl()
             logging.getLogger().addHandler(watch)
             _crawl_context.cancel, _crawl_context.slug = cancel, slug
+            _crawl_context.cookies = cookies
             try:
                 course = _call_crawl(cookie_file, slug, staging)
             except Exception as exc:
@@ -402,6 +424,7 @@ def _gather_locked(
                 raise
             finally:
                 _crawl_context.cancel = _crawl_context.slug = None
+                _crawl_context.cookies = ()
                 logging.getLogger().removeHandler(watch)
                 if cancel is not None and cancel.is_set():
                     raise Cancelled("The crawl was cancelled.")

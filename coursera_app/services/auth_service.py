@@ -95,10 +95,14 @@ class SessionStore:
         """Call ``callback`` when a check first finds the current sign-in valid."""
         self._listeners.append(callback)
 
-    def mark_expired(self) -> None:
-        """Coursera refused the sign-in somewhere other than in a check."""
+    def generation(self) -> int:
+        """Changes with every connect and disconnect."""
+        return self._generation
+
+    def mark_expired(self, generation: int) -> None:
+        """Coursera refused this sign-in somewhere other than in a check."""
         with self._lock:
-            if self._cookies:
+            if self._cookies and generation == self._generation:
                 self.last_check = "expired"
 
     def _replace(self, cookies: list[dict], source: str) -> None:
@@ -121,6 +125,9 @@ class SessionStore:
                     callback()
                 except Exception as exc:  # noqa: BLE001 - a listener must not undo a sign-in
                     log.error("A reconnect action failed (%s).", type(exc).__name__)
+                    with self._lock:
+                        if generation == self._generation and self.last_check == "valid":
+                            self.last_check = None  # so that the next valid check tries again
 
 
 def check_cookies(cookies: Sequence[dict], *, url: str | None = None) -> str:

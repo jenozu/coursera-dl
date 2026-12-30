@@ -69,7 +69,8 @@ class JobManager:
         max_age: float | None = None,
         download: Callable[..., ItemResult] = download_one,
         check: Callable[[], str] | None = None,
-        on_auth_expired: Callable[[], object] | None = None,
+        sign_in: Callable[[], object] | None = None,
+        on_auth_expired: Callable[[object], object] | None = None,
     ) -> None:
         self.db_path = os.path.abspath(db_path)
         self.download_dir = os.path.abspath(download_dir)
@@ -77,6 +78,8 @@ class JobManager:
         # Every job checks the sign-in first; 'valid', 'expired' or 'network_error'.
         self._check = check or (lambda: auth_service.check_cookies(self._cookies()))
         self._max_age = engine.cache.MAX_AGE_SECONDS if max_age is None else max_age
+        # ``sign_in`` names the current sign-in; ``on_auth_expired`` is told which one failed.
+        self._sign_in = sign_in or (lambda: None)
         self._on_auth_expired = on_auth_expired
         self._resumes = 0  # counts reconnects, to spot a failure from an earlier sign-in
         self._download = download
@@ -106,6 +109,7 @@ class JobManager:
             db_path,
             cookies=store.cookies,
             check=lambda: auth_service.check_session(store),
+            sign_in=store.generation,
             on_auth_expired=store.mark_expired,
             **kwargs,
         )
@@ -266,14 +270,16 @@ class JobManager:
         event = "paused: auth" if code == PAUSED else code or to
         self._event(conn, job_id, "error" if to == "failed" else "info", event)
 
-    def _pause(self, job_id: int, cancel: threading.Event, resumes: int) -> None:
+    def _pause(
+        self, job_id: int, cancel: threading.Event, resumes: int, sign_in: object
+    ) -> None:
         """The sign-in expired: hold this job and every waiting one until it is renewed."""
         with self._mutex:
             if cancel.is_set():
                 self._end(job_id, self._stopped_state())
                 return
             # A reconnect since this job began: it failed with the old sign-in, so run it again.
-            hold = resumes == self._resumes
+            hold = resumes == self._resumes and sign_in == self._sign_in()
             with db.transaction(self.db_path) as conn:
                 conn.execute(
                     "UPDATE items SET status = 'queued', error_code = NULL WHERE job_id = ? "
@@ -295,7 +301,7 @@ class JobManager:
                     self._event(conn, row["id"], "info", "paused: auth")
             self._current = None  # a later cancel acts on the queued row
             if hold and self._on_auth_expired:
-                self._on_auth_expired()
+                self._on_auth_expired(sign_in)
 
     def _end(self, job_id: int, to: str, code: str | None = None, message: str | None = None):
         """Move to a final state and settle every item that had not finished."""
@@ -363,15 +369,17 @@ class JobManager:
 
     def _run(self, job: dict, cancel: threading.Event) -> None:
         job_id = job["id"]
-        resumes = self._resumes
+        resumes, sign_in = self._resumes, self._sign_in()
         try:
             os.makedirs(self.download_dir, exist_ok=True)
             course_dir = str(safe_course_dir(self.download_dir, job["slug"]))
             with course_lock(course_dir, cancel):  # held from the crawl to the last file
                 # Before every job, cached or not. 'network_error' says nothing about the
                 # sign-in, so the job goes on and reports whatever the network does.
-                if not cancel.is_set() and self._check() == "expired":
-                    raise AuthExpired("Your Coursera session has expired.")
+                if not cancel.is_set():
+                    if self._check() == "expired":
+                        raise AuthExpired("Your Coursera session has expired.")
+                    resumes = self._resumes  # this check may itself have resumed the queue
                 self._download_job(job, cancel)
         except Exception as exc:  # noqa: BLE001 - every failure ends the job, typed
             error = engine.map_engine_error(exc)
@@ -380,7 +388,7 @@ class JobManager:
             if cancel.is_set():
                 self._end(job_id, self._stopped_state())
             elif isinstance(error, AuthExpired):
-                self._pause(job_id, cancel, resumes)
+                self._pause(job_id, cancel, resumes, sign_in)
             else:
                 self._end(job_id, "failed", error.code, error.message)
 
@@ -470,7 +478,9 @@ class JobManager:
         state = summarize([{"status": r.status} for r in results])["state"]
         if state == "cancelled":
             self._end(job_id, self._stopped_state())
-        elif any(r.error_code == AuthExpired.code for r in results):
+        elif any(r.error_code == AuthExpired.code for r in results) or (
+            partial.is_set() and self._check() == "expired"
+        ):
             # Seen when fresh addresses were asked for and the sign-in had expired.
             raise AuthExpired("Your Coursera session has expired.")
         elif partial.is_set():

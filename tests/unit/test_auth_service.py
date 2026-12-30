@@ -2,7 +2,7 @@ import pytest
 import requests
 import responses
 
-from coursera_app import jobs
+from coursera_app import engine, jobs
 from coursera_app.errors import AuthExpired, BadResponse, NetworkError, RateLimited
 from coursera_app.services import auth_service
 from coursera_app.services.auth_service import SessionStore, check_session, fetch_course_slugs
@@ -254,6 +254,22 @@ def test_status_follows_the_session_and_holds_no_cookie(monkeypatch):
     assert store.status()["state"] == "not_connected"
 
 
+@responses.activate
+def test_a_failed_reconnect_action_is_tried_again_at_the_next_valid_check(connected):
+    responses.get(URL, json={"linked": {"courses.v1": []}})
+    calls = []
+
+    def fails_once():
+        calls.append(1)
+        if len(calls) == 1:
+            raise OSError("database is locked")
+
+    connected.on_valid(fails_once)
+    assert check_session(connected) == "valid" and connected.status()["state"] == "connected"
+    assert check_session(connected) == "valid" and check_session(connected) == "valid"
+    assert len(calls) == 2  # retried once it failed, then left alone
+
+
 def test_paused_jobs_run_after_reconnecting_the_session(tmp_path, course_server, loopback_cookies):
     """Real crawl, check and downloads against the fake server; nothing calls resume by hand."""
     from coursera_app import browser_auth
@@ -283,3 +299,33 @@ def test_paused_jobs_run_after_reconnecting_the_session(tmp_path, course_server,
         reader.undo()
         if manager:
             assert manager.shutdown()
+
+
+@pytest.mark.parametrize("new_check", ["valid", "network_error"])
+def test_a_job_failing_on_the_old_sign_in_leaves_the_new_one_alone(
+    tmp_path, monkeypatch, new_check
+):
+    monkeypatch.setattr(auth_service, "check_cookies", lambda c, **kw: results[0])
+    results, attempts = ["valid"], []
+    store = SessionStore()
+    store.connect_manual("old-token")
+
+    def gather(**kw):
+        attempts.append(1)
+        if len(attempts) == 1:
+            results[0] = new_check
+            store.connect_manual("new-token")  # while the crawl still holds the old cookies
+            raise AuthExpired("Your Coursera session has expired.")
+        return []
+
+    monkeypatch.setattr(engine, "crawl_and_gather", gather)
+    manager = jobs.JobManager.for_session(
+        store, str(tmp_path / "app.db"), download_dir=str(tmp_path / "dl")
+    )
+    try:
+        job = manager.submit(SLUG, ["video"])
+        manager.start()
+        assert manager.wait(job) == "done" and len(attempts) == 2
+        assert store.status()["state"] == "connected"
+    finally:
+        assert manager.shutdown()

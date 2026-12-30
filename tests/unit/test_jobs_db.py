@@ -309,7 +309,7 @@ def test_expiry_raised_by_the_cookies_or_the_crawl_pauses(env, monkeypatch, wher
 
     monkeypatch.setattr(engine, "crawl_and_gather", gather)
     expired = []
-    m = env.manager(cookies=cookies, on_auth_expired=lambda: expired.append(True))
+    m = env.manager(cookies=cookies, on_auth_expired=lambda _: expired.append(True))
     m.start()
     job = m.submit("c", ["video"])
     assert m.wait(job) == "queued" and m.job(job)["paused"] == "auth" and expired == [True]
@@ -358,6 +358,25 @@ def test_cancelling_a_paused_job_settles_its_unfinished_items(env):
     assert [i["status"] for i in m.items(job)] == ["queued", "queued"]
     assert m.cancel(job)
     assert [i["status"] for i in m.items(job)] == ["cancelled", "cancelled"]
+
+
+def test_partly_read_refresh_with_an_expired_sign_in_pauses(env, monkeypatch):
+    sign = Sign()
+    real_gather = engine.crawl_and_gather
+
+    def gather(**kw):
+        if not kw["refresh"]:
+            return real_gather(**kw)
+        sign.ok = False  # expired during the refresh: the engine returns less, without raising
+        kw["on_partial"]()
+        return []
+
+    monkeypatch.setattr(engine, "crawl_and_gather", gather)
+    env.server.faults["/files/b.mp4"] = [{"status": 403}]
+    m = env.manager(check=sign.check)
+    m.start()
+    job = m.submit("c", ["video"])
+    assert m.wait(job) == "queued" and m.job(job)["paused"] == "auth"
 
 
 def test_partly_read_course_with_an_expired_sign_in_pauses(env, monkeypatch):

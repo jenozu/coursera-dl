@@ -265,8 +265,19 @@ def test_engine_refusal_stands_unless_the_check_disproves_it(
     _no_cookie_file_wording(info.value)
 
 
+def test_specialization_probe_uses_an_enrolled_course_of_it(
+    tmp_path, course_server, loopback_cookies
+):
+    course_server.specializations["sample-spec"] = ["not-enrolled", SLUG]
+    course_server.refused = {"C0"}
+    assert _gather(tmp_path, loopback_cookies, slug="sample-spec")
+    lookups = [p for p in course_server.paths("/api/onDemandCourses.v1")]
+    assert f"slug={SLUG}&" in lookups[0]  # the probe, before the crawl itself
+    assert not [p for p in lookups if "learning-how-to-learn" in p]
+
+
 def test_probe_is_left_alone_until_the_course_has_been_looked_up(monkeypatch):
-    """A specialization is never looked up as a course, so its probe is unchanged."""
+    """Nothing is known about the download yet, so there is nothing to point the probe at."""
     sent = []
     monkeypatch.setattr(requests.Session, "request", lambda self, m, url, **kw: sent.append(url))
     monkeypatch.setattr(engine._crawl_context, "slug", "some-specialization", raising=False)

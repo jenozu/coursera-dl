@@ -132,7 +132,16 @@ class _Handler(BaseHTTPRequestHandler):
         query = parse_qs(url.query)
         slug = query.get("slug", [""])[0]
         if path.startswith("/api/onDemandSpecializations"):
-            self._json({})
+            courses = fake.specializations.get(slug)
+            if not courses:
+                self._json({})
+                return
+            ids = {c: "C1" if c == SLUG else f"X{n}" for n, c in enumerate(courses)}
+            self._json({
+                "elements": [{"id": "SP1", "slug": slug, "name": "Sample specialization",
+                              "courseIds": list(ids.values())}],
+                "linked": {"courses.v1": [{"id": i, "slug": c} for c, i in ids.items()]},
+            })
         elif path.startswith("/api/onDemandCourses.v1"):
             if slug not in (SLUG, "learning-how-to-learn"):
                 self._json({})
@@ -201,6 +210,7 @@ class FakeCoursera:
         self.requests: list[tuple[str, dict]] = []
         self.lectures: list[str] = []
         self.signature = ""
+        self.specializations: dict[str, list[str]] = {}  # slug -> course slugs
         self.refused: set[str] = set()  # course ids: C1 is SLUG, C0 the engine's probe course
         self._httpd = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
         self._httpd.daemon_threads = True
