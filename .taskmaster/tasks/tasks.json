@@ -243,12 +243,12 @@
       {
         "title": "Robust fetch loop (roadmap 4.1)",
         "description": "Timeouts, .part streaming with atomic rename, skip complete files, Range resume, size check, backoff with jitter, Retry-After on 429, no retry on 401/403/404.",
-        "status": "in-progress",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           13
         ],
-        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. Files: coursera_app/downloader.py, tests/unit/test_downloader.py, tests/fake_coursera.py.\n\n[2026-12-29T19:08:36-05:00] plan (M3, built in one cloud session; no builder/verifier subagents): downloader.py (resume sidecar, Range/Content-Range, retries, Retry-After), cache.py (JSON manifest and structure cache), engine.py (crawl in private staging so no pickle is read from the download folder; engine reading files copied through path rules), services/download_service.py (shared download loop, one re-gather), db.py, schema.sql, jobs.py, tests.",
+        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. Files: coursera_app/downloader.py, tests/unit/test_downloader.py, tests/fake_coursera.py.\n\n[2026-12-29T19:08:36-05:00] plan (M3, built in one cloud session; no builder/verifier subagents): downloader.py (resume sidecar, Range/Content-Range, retries, Retry-After), cache.py (JSON manifest and structure cache), engine.py (crawl in private staging so no pickle is read from the download folder; engine reading files copied through path rules), services/download_service.py (shared download loop, one re-gather), db.py, schema.sql, jobs.py, tests.\n\n[2026-12-29T19:28:00-05:00] testStrategy: pytest tests/unit/test_downloader.py -> 36 passed in 3.33s. Lead-built, no verifier subagent.",
         "testStrategy": ".venv/Scripts/python.exe -m pytest -q tests/unit/test_downloader.py",
         "complexity": 7,
         "review": true,
@@ -258,9 +258,9 @@
           {
             "title": "Streaming to .part, atomic rename, skip complete files",
             "description": "Skip/atomic tests in tests/unit/test_downloader.py pass.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
-            "details": "",
+            "details": "[2026-12-29T19:27:56-05:00] verified: tests/unit/test_downloader.py",
             "testStrategy": ".venv/Scripts/python.exe -m pytest -q tests/unit/test_downloader.py",
             "complexity": 4,
             "id": 1
@@ -268,9 +268,9 @@
           {
             "title": "Range resume and Content-Length size check",
             "description": "Disconnect mid-body then resume completes byte-identically against the fake server.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
-            "details": "",
+            "details": "[2026-12-29T19:27:56-05:00] verified: tests/unit/test_downloader.py",
             "testStrategy": ".venv/Scripts/python.exe -m pytest -q tests/unit/test_downloader.py",
             "complexity": 5,
             "id": 2
@@ -278,9 +278,9 @@
           {
             "title": "Backoff with jitter, Retry-After on 429, no retry on 401/403/404, timeouts",
             "description": "429 with Retry-After waits and succeeds; slow server times out and retries.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
-            "details": "",
+            "details": "[2026-12-29T19:27:56-05:00] verified: tests/unit/test_downloader.py",
             "testStrategy": ".venv/Scripts/python.exe -m pytest -q tests/unit/test_downloader.py",
             "complexity": 5,
             "id": 3
@@ -871,7 +871,7 @@
         }
       ],
       "created": "2026-11-16",
-      "updated": "2026-12-29T19:08:36-05:00",
+      "updated": "2026-12-29T19:28:00-05:00",
       "goal": "Reliable local download manager (FastAPI + plain HTML/JS, Windows, 127.0.0.1 only) for Coursera material the user's own account is enrolled in.",
       "non_goals": [
         "No bypassing Coursera auth, enrollment, paywalls or DRM",

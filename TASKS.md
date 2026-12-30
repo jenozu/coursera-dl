@@ -3,7 +3,7 @@
 Generated from `.taskmaster/tasks/tasks.json` (the source of truth). Never edit by hand; regenerate with
 `python .taskmaster/render_tasks_md.py`.
 
-**Progress: 15/41 tasks done.**
+**Progress: 16/41 tasks done.**
 
 ## Phase 0 - Prep
 
@@ -61,12 +61,12 @@ Generated from `.taskmaster/tasks/tasks.json` (the source of truth). Never edit 
 
 ## Phase 3 - Download engine
 
-- [ ] **14. Robust fetch loop (roadmap 4.1)** _(after 13)_\
+- [x] **14. Robust fetch loop (roadmap 4.1)** _(after 13)_\
   Timeouts, .part streaming with atomic rename, skip complete files, Range resume, size check, backoff with jitter, Retry-After on 429, no retry on 401/403/404.\
   _Test:_ .venv/Scripts/python.exe -m pytest -q tests/unit/test_downloader.py
-  - [ ] 14.1 Streaming to .part, atomic rename, skip complete files
-  - [ ] 14.2 Range resume and Content-Length size check
-  - [ ] 14.3 Backoff with jitter, Retry-After on 429, no retry on 401/403/404, timeouts
+  - [x] 14.1 Streaming to .part, atomic rename, skip complete files
+  - [x] 14.2 Range resume and Content-Length size check
+  - [x] 14.3 Backoff with jitter, Retry-After on 429, no retry on 401/403/404, timeouts
 - [ ] **15. Job manager and SQLite schema (roadmap 2.5)** _(after 14)_\
   jobs.py worker thread with cancel Event and status transitions; db.py jobs/items/events; running jobs become interrupted at startup; one job per course.\
   _Test:_ .venv/Scripts/python.exe -m pytest -q tests/unit/test_jobs_db.py
