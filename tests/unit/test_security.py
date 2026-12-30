@@ -4,6 +4,7 @@ import pytest
 
 from coursera_app.errors import InvalidSlug
 from coursera_app.security import (
+    is_allowed_host,
     safe_course_dir,
     safe_file_path,
     sanitize_segment,
@@ -114,6 +115,10 @@ def test_engine_paths_are_sanitized_and_deduplicated(monkeypatch, tmp_path, cook
 
 
 @pytest.mark.unit
-@pytest.mark.skip(reason="roadmap 5.1")
 def test_host_header_allowlist():
     """Only 127.0.0.1:<port> and localhost:<port> are accepted."""
+    for host in ("127.0.0.1:8765", "localhost:8765", "LocalHost:8765"):
+        assert is_allowed_host(host, 8765)
+    for host in ("", "127.0.0.1", "127.0.0.1:80", "evil.test:8765", "localhost.evil.test:8765",
+                 "[::1]:8765", "0.0.0.0:8765"):
+        assert not is_allowed_host(host, 8765)

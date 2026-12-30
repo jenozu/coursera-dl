@@ -3,7 +3,7 @@
 Generated from `.taskmaster/tasks/tasks.json` (the source of truth). Never edit by hand; regenerate with
 `python .taskmaster/render_tasks_md.py`.
 
-**Progress: 27/48 tasks done.**
+**Progress: 39/49 tasks done.**
 
 ## Phase 0 - Prep
 
@@ -106,43 +106,45 @@ Generated from `.taskmaster/tasks/tasks.json` (the source of truth). Never edit 
 
 ## Phase 5 - API
 
-- [ ] **25. FastAPI shell and security middleware (roadmap 5.1)** _(after 24)_\
+- [x] **25. FastAPI shell and security middleware (roadmap 5.1)** _(after 24)_\
   create_app(); Host allowlist, per-launch token, Origin check, no CORS, CSP and nosniff; run.py binds 127.0.0.1 and opens the browser with the token.\
   _Test:_ .venv/Scripts/python.exe -m pytest -q tests/api/test_api_security.py
-- [ ] **26. Auth and course routes (roadmap 5.2)** _(after 25)_\
+- [x] **26. Auth and course routes (roadmap 5.2)** _(after 25)_\
   GET /api/auth/status, POST /api/auth/connect, /disconnect, GET /api/courses with typed error bodies; no cookie values in responses.\
   _Test:_ .venv/Scripts/python.exe -m pytest -q tests/api
-- [ ] **27. Download and settings routes plus SSE (roadmap 5.3)** _(after 25)_\
+- [x] **27. Download and settings routes plus SSE (roadmap 5.3)** _(after 25)_\
   POST/GET /api/downloads, cancel, retry, GET/PUT /api/settings, GET /api/events snapshot then deltas; invalid slug returns invalid_slug.\
   _Test:_ .venv/Scripts/python.exe -m pytest -q tests/api
-- [ ] **28. Phase 5 gate: ruff and pytest pass** _(after 25, 26, 27)_\
+- [x] **28. Phase 5 gate: ruff and pytest pass** _(after 25, 26, 27)_\
   Free script gate before the phase PR.\
   _Test:_ python .taskmaster/run_checks.py run --only <id>
-- [ ] **42. M3 residual R1: fail when the filesystem cannot lock (required before M5 acceptance)** _(after 24)_\
+- [x] **42. M3 residual R1: fail when the filesystem cannot lock (required before M5 acceptance)** _(after 24)_\
   The course and file locks treat every OSError as 'another download holds it', so on a filesystem without locking support a download waits forever with no message.\
   _Test:_ .venv/Scripts/python.exe -m pytest -q tests/unit/test_m3_r1.py plus new fault-injection tests for ENOLCK and EOPNOTSUPP (model: test_filesystem_without_locks_does_not_wait_forever in docs/evidence/m3-r1-independent/repro on review/m3-verification)
-- [ ] **43. M3 residual R2: overall crawl deadline and bounded cancel (required before M5 acceptance)** _(after 24)_\
+- [x] **43. M3 residual R2: overall crawl deadline and bounded cancel (required before M5 acceptance)** _(after 24)_\
   A server that trickles bytes can hold a crawl request without limit and delay cancel until the reply ends; a download has no total time ceiling.\
   _Test:_ .venv/Scripts/python.exe -m pytest -q: local trickling-server and silent-server tests with short injected timeouts for deadline, cancel bound, no cache written and cookie file removed
-- [ ] **44. M3 residual R5: check the course path before taking the course lock** _(after 24)_\
+- [x] **44. M3 residual R5: check the course path before taking the course lock** _(after 24)_\
   JobManager takes the course lock before check_course_path, so a too-deep path on Windows without long paths may report storage_error instead of path_too_long.\
   _Test:_ .venv/Scripts/python.exe -m pytest -q tests/unit/test_jobs_db.py tests/unit/test_m3_r1.py with a test that forces check_course_path to fail
-- [ ] **45. M5 acceptance conditions: R1 and R2 closed** _(after 28, 42, 43)_\
+- [x] **45. M5 acceptance conditions: R1 and R2 closed** _(after 28, 42, 43)_\
   Owner condition (2026-12-30): M5 is not accepted until the lock-support fix (task 42) and the crawl deadline (task 43) are done.\
   _Test:_ python .taskmaster/run_checks.py run --only <id>
+- [x] **49. Pause and resume downloads; choose individual files (owner scope 2026-12-30)**\
+  _Test:_ .venv/Scripts/python.exe -m pytest -q tests/unit/test_m5_reliability.py tests/api
 
 ## Phase 6 - Web UI
 
-- [ ] **29. Static single-page UI (roadmap 5.4)** _(after 28)_\
+- [x] **29. Static single-page UI (roadmap 5.4)** _(after 28)_\
   Header auth status, Add Course, Downloads (active/queued/history), Log panel, Settings; plain HTML/CSS/JS, no CDN, 360 px to desktop, keyboard accessible, SSE progress.\
   _Test:_ See subtasks; manual checklist in .taskmaster/docs/manual-checks.md
-  - [ ] 29.1 Page shell, auth status header, add-course panel and course list
-  - [ ] 29.2 Downloads list with SSE progress, cancel and retry, history and log panel
-  - [ ] 29.3 Settings panel, responsive layout (360 px), keyboard and accessibility pass
-- [ ] **30. Phase 6 gate: ruff and pytest pass** _(after 29)_\
+  - [x] 29.1 Page shell, auth status header, add-course panel and course list
+  - [x] 29.2 Downloads list with SSE progress, cancel and retry, history and log panel
+  - [x] 29.3 Settings panel, responsive layout (360 px), keyboard and accessibility pass
+- [x] **30. Phase 6 gate: ruff and pytest pass** _(after 29)_\
   Free script gate before the phase PR.\
   _Test:_ python .taskmaster/run_checks.py run --only <id>
-- [ ] **46. M3 residual R3: show a waiting state when a course is busy** _(after 28)_\
+- [x] **46. M3 residual R3: show a waiting state when a course is busy** _(after 28)_\
   A job waiting for a busy course shows 'crawling' and holds back jobs for other courses; a second legacy tab waits with no message.\
   _Test:_ .venv/Scripts/python.exe -m pytest -q tests/unit/test_jobs_db.py tests/api with a held course lock; UI message checked by hand or in the phase 6 manual checks
 
