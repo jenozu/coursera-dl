@@ -479,9 +479,9 @@ class JobManager:
         if state == "cancelled":
             self._end(job_id, self._stopped_state())
         elif any(r.error_code == AuthExpired.code for r in results) or (
-            partial.is_set() and self._check() == "expired"
+            (partial.is_set() or state == "done_with_errors") and self._check() == "expired"
         ):
-            # Seen when fresh addresses were asked for and the sign-in had expired.
+            # The sign-in expired while fresh addresses were being asked for.
             raise AuthExpired("Your Coursera session has expired.")
         elif partial.is_set():
             self._end(job_id, "done_with_errors", "partial_course",

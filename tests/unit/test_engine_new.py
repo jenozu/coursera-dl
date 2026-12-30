@@ -276,10 +276,25 @@ def test_specialization_probe_uses_an_enrolled_course_of_it(
     assert not [p for p in lookups if "learning-how-to-learn" in p]
 
 
+def test_specialization_keeps_a_course_that_is_also_the_probe_course(
+    tmp_path, course_server, loopback_cookies
+):
+    course_server.specializations["sample-spec"] = [SLUG, "learning-how-to-learn"]
+    partial = []
+    engine.crawl_and_gather(
+        cookies=loopback_cookies, slug="sample-spec", output_dir=str(tmp_path / "dl"),
+        on_partial=lambda: partial.append(True),
+    )
+    assert not partial
+    assert [p for p in course_server.paths("/api/") if "slug=learning-how-to-learn&" in p]
+    assert len(course_server.paths("/memberships")) == 1
+
+
 def test_probe_is_left_alone_until_the_course_has_been_looked_up(monkeypatch):
     """Nothing is known about the download yet, so there is nothing to point the probe at."""
     sent = []
     monkeypatch.setattr(requests.Session, "request", lambda self, m, url, **kw: sent.append(url))
     monkeypatch.setattr(engine._crawl_context, "slug", "some-specialization", raising=False)
+    monkeypatch.setattr(engine._crawl_context, "probe_pending", True, raising=False)
     engine._EngineSession().get(define.URL_COURSE_1(define.COURSE_0))
     assert sent == [define.URL_COURSE_1(define.COURSE_0)]

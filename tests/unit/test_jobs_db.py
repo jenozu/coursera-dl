@@ -7,7 +7,7 @@ import pytest
 
 from coursera_app import db, engine, jobs
 from coursera_app.downloader import download_one
-from coursera_app.errors import AuthExpired, InvalidSlug, StorageError
+from coursera_app.errors import AuthExpired, BadResponse, InvalidSlug, StorageError
 from coursera_app.services.download_service import summarize
 
 pytestmark = pytest.mark.integration
@@ -370,6 +370,24 @@ def test_partly_read_refresh_with_an_expired_sign_in_pauses(env, monkeypatch):
         sign.ok = False  # expired during the refresh: the engine returns less, without raising
         kw["on_partial"]()
         return []
+
+    monkeypatch.setattr(engine, "crawl_and_gather", gather)
+    env.server.faults["/files/b.mp4"] = [{"status": 403}]
+    m = env.manager(check=sign.check)
+    m.start()
+    job = m.submit("c", ["video"])
+    assert m.wait(job) == "queued" and m.job(job)["paused"] == "auth"
+
+
+def test_failed_refresh_with_an_expired_sign_in_pauses(env, monkeypatch):
+    sign = Sign()
+    real_gather = engine.crawl_and_gather
+
+    def gather(**kw):
+        if not kw["refresh"]:
+            return real_gather(**kw)
+        sign.ok = False
+        raise BadResponse("Coursera returned an unexpected reply.")
 
     monkeypatch.setattr(engine, "crawl_and_gather", gather)
     env.server.faults["/files/b.mp4"] = [{"status": 403}]

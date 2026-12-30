@@ -70,7 +70,9 @@ class _EngineSession(requests.Session):
 
     Before crawling, dl_coursera tests the sign-in against a fixed course that the user may not
     be enrolled in (roadmap 3.2). Once it has looked up what is being downloaded, that test is
-    pointed at this course, or at a course of this specialization, instead.
+    pointed at this course, or at a course of this specialization, instead. It makes the test
+    with the first session of a crawl; later sessions are left alone, because a specialization
+    may really contain that fixed course.
 
     Its worker threads share it, so the cancel event, the course and the cookies are taken from
     the thread that creates it.
@@ -79,7 +81,10 @@ class _EngineSession(requests.Session):
     def __init__(self) -> None:
         super().__init__()
         self.cancel = getattr(_crawl_context, "cancel", None)
-        self.slug = getattr(_crawl_context, "slug", None)
+        # Only the first session of a crawl runs the sign-in test.
+        probing = getattr(_crawl_context, "probe_pending", False)
+        _crawl_context.probe_pending = False
+        self.slug = getattr(_crawl_context, "slug", None) if probing else None
         self.signed_in_with = getattr(_crawl_context, "cookies", ())
         self.probe_slug = None
 
@@ -409,7 +414,7 @@ def _gather_locked(
             watch = _PartialCrawl()
             logging.getLogger().addHandler(watch)
             _crawl_context.cancel, _crawl_context.slug = cancel, slug
-            _crawl_context.cookies = cookies
+            _crawl_context.cookies, _crawl_context.probe_pending = cookies, True
             try:
                 course = _call_crawl(cookie_file, slug, staging)
             except Exception as exc:
@@ -424,7 +429,7 @@ def _gather_locked(
                 raise
             finally:
                 _crawl_context.cancel = _crawl_context.slug = None
-                _crawl_context.cookies = ()
+                _crawl_context.cookies, _crawl_context.probe_pending = (), False
                 logging.getLogger().removeHandler(watch)
                 if cancel is not None and cancel.is_set():
                     raise Cancelled("The crawl was cancelled.")
