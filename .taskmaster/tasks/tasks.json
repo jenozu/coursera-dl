@@ -351,7 +351,7 @@
       {
         "title": "End-to-end test against the fake server",
         "description": "crawl, gather, download, verify files in under 30 s.",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           15,
@@ -359,7 +359,7 @@
           17,
           18
         ],
-        "details": "Un-skip tests/integration/test_end_to_end.py (roadmap 7.1/7.2).",
+        "details": "Un-skip tests/integration/test_end_to_end.py (roadmap 7.1/7.2).\n\n[2026-12-29T19:28:15-05:00] testStrategy: pytest tests/integration -> 4 passed in 1.59s.",
         "testStrategy": ".venv/Scripts/python.exe -m pytest -q tests/integration",
         "complexity": 4,
         "phase": 3,
@@ -871,7 +871,7 @@
         }
       ],
       "created": "2026-11-16",
-      "updated": "2026-12-29T19:28:13-05:00",
+      "updated": "2026-12-29T19:28:15-05:00",
       "goal": "Reliable local download manager (FastAPI + plain HTML/JS, Windows, 127.0.0.1 only) for Coursera material the user's own account is enrolled in.",
       "non_goals": [
         "No bypassing Coursera auth, enrollment, paywalls or DRM",

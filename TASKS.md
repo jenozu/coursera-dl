@@ -3,7 +3,7 @@
 Generated from `.taskmaster/tasks/tasks.json` (the source of truth). Never edit by hand; regenerate with
 `python .taskmaster/render_tasks_md.py`.
 
-**Progress: 20/41 tasks done.**
+**Progress: 21/41 tasks done.**
 
 ## Phase 0 - Prep
 
@@ -79,7 +79,7 @@ Generated from `.taskmaster/tasks/tasks.json` (the source of truth). Never edit 
 - [x] **18. Tighten content-type classification (roadmap 4.5)** _(after 13)_\
   Explicit documented extension table: video, subtitle, pdf, reading/html, other.\
   _Test:_ .venv/Scripts/python.exe -m pytest -q tests/unit/test_engine_new.py
-- [ ] **19. End-to-end test against the fake server** _(after 15, 16, 17, 18)_\
+- [x] **19. End-to-end test against the fake server** _(after 15, 16, 17, 18)_\
   crawl, gather, download, verify files in under 30 s.\
   _Test:_ .venv/Scripts/python.exe -m pytest -q tests/integration
 - [ ] **20. Phase 3 gate: ruff and pytest pass** _(after 14, 15, 16, 17, 18, 19)_\
