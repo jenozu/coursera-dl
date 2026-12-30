@@ -37,6 +37,8 @@ py -3.12 -m venv .venv
 .\scripts\setup.ps1
 ```
 
+If the venv already existed (for example an older Python 3.11 one), its bundled `setuptools` may have known advisories. Upgrade it once with `python -m pip install --upgrade "setuptools>=84.1.0"`, or delete `.venv` and create it again.
+
 `setup.ps1` installs `requirements-dev.txt` (app dependencies plus test tools). `pip install -r requirements.txt` alone is enough to run the app; if a dependency is missing the app says so on startup.
 
 Optional: `Copy-Item .env.example .env` and set `COURSERA_DOWNLOAD_DIR` (default `downloads`).
@@ -52,6 +54,23 @@ streamlit run app.py
 Run it from the repo root: `.streamlit/config.toml` sets `address = "127.0.0.1"` and turns off usage statistics, so the log shows only `http://127.0.0.1:8501` and no Network URL.
 
 Open the URL Streamlit prints (normally `http://localhost:8501`), choose your browser in the sidebar and click **Connect from Browser**. Edge and Brave may need PowerShell run as Administrator.
+
+## File categories
+
+Files are sorted by extension only:
+
+| Category | Extensions |
+|---|---|
+| Videos | `.mp4` `.webm` |
+| Subtitles | `.srt` `.vtt` |
+| PDFs | `.pdf` |
+| Assignments/HTML (readings) | `.html` `.htm` |
+| Notebooks | `.ipynb` (the current engine does not list notebook items) |
+| Supplementary | everything else, including files with no extension |
+
+Generated reading pages and their formula resources are written only when readings, or everything, are selected.
+
+The download folder is meant for your own user account. Folders that other, untrusted users can write to are not supported.
 
 ## Tests
 

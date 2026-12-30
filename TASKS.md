@@ -3,7 +3,7 @@
 Generated from `.taskmaster/tasks/tasks.json` (the source of truth). Never edit by hand; regenerate with
 `python .taskmaster/render_tasks_md.py`.
 
-**Progress: 21/41 tasks done.**
+**Progress: 22/41 tasks done.**
 
 ## Phase 0 - Prep
 
@@ -82,7 +82,7 @@ Generated from `.taskmaster/tasks/tasks.json` (the source of truth). Never edit 
 - [x] **19. End-to-end test against the fake server** _(after 15, 16, 17, 18)_\
   crawl, gather, download, verify files in under 30 s.\
   _Test:_ .venv/Scripts/python.exe -m pytest -q tests/integration
-- [ ] **20. Phase 3 gate: ruff and pytest pass** _(after 14, 15, 16, 17, 18, 19)_\
+- [x] **20. Phase 3 gate: ruff and pytest pass** _(after 14, 15, 16, 17, 18, 19)_\
   Free script gate before the phase PR.\
   _Test:_ python .taskmaster/run_checks.py run --only <id>
 
