@@ -20,6 +20,7 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+import dl_coursera_run
 import requests
 from dl_coursera.define import (
     BadResponseException,
@@ -36,6 +37,7 @@ from coursera_app.errors import (
     AppError,
     AuthExpired,
     BadResponse,
+    Cancelled,
     CourseNotFound,
     DiskError,
     EngineError,
@@ -44,6 +46,8 @@ from coursera_app.errors import (
     RateLimited,
     StorageError,
 )
+from coursera_app.locks import course_lock
+from coursera_app.logging_setup import install_redaction
 from coursera_app.security import (
     check_course_path,
     clean_cookie,
@@ -53,6 +57,38 @@ from coursera_app.security import (
 )
 
 log = logging.getLogger(__name__)
+
+REQUEST_TIMEOUT = (10, 30)  # connect, read: dl_coursera sets none of its own
+_crawl_context = threading.local()
+
+
+class _EngineSession(requests.Session):
+    """The session dl_coursera crawls with: it always times out and stops once cancelled.
+
+    Its worker threads share it, so the cancel event is taken from the thread that creates it.
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.cancel = getattr(_crawl_context, "cancel", None)
+
+    def request(self, method, url, **kwargs):
+        if self.cancel is not None and self.cancel.is_set():
+            raise requests.ConnectionError("cancelled")
+        kwargs.setdefault("timeout", REQUEST_TIMEOUT)
+        return super().request(method, url, **kwargs)
+
+
+class _EngineRequests:
+    """``requests`` as dl_coursera_run sees it: only Session differs, and only there."""
+
+    Session = _EngineSession
+
+    def __getattr__(self, name: str):
+        return getattr(requests, name)
+
+
+dl_coursera_run.requests = _EngineRequests()
 
 
 @dataclass(frozen=True)
@@ -291,6 +327,7 @@ def crawl_and_gather(
     reading: bool = True,
     max_age: float = cache.MAX_AGE_SECONDS,
     on_partial: Callable[[], None] | None = None,
+    cancel: threading.Event | None = None,
 ) -> list[Task]:
     """Return the download tasks for a course and, if ``reading``, write its reading pages.
 
@@ -298,12 +335,27 @@ def crawl_and_gather(
     private folder, so it never loads a pickle from the download folder, and what it writes there
     is copied out through our path rules. Temporary files are deleted in every outcome. Every
     failure leaves as a typed AppError. ``on_partial`` is called if the engine gave up on part
-    of the course, so the returned list is incomplete.
+    of the course, so the returned list is incomplete. The course is locked while this runs, and
+    ``cancel`` stops the crawl at its next request.
     """
-    cookie_file = None
+    install_redaction()  # dl_coursera logs whole asset records, signed URLs included
     try:
         course_dir = safe_course_dir(output_dir, slug)
         check_course_path(course_dir)
+        with course_lock(str(course_dir), cancel):
+            return _gather_locked(
+                cookies, slug, output_dir, course_dir, refresh, tmp_dir, reading, max_age,
+                on_partial, cancel,
+            )
+    except Exception as exc:  # noqa: BLE001 - every exception leaves typed
+        raise map_engine_error(exc) from exc
+
+
+def _gather_locked(
+    cookies, slug, output_dir, course_dir, refresh, tmp_dir, reading, max_age, on_partial, cancel
+) -> list[Task]:
+    cookie_file = None
+    try:
         if not any(_netscape_line(c) for c in cookies):
             raise AuthExpired("No Coursera cookies are available. Connect first.")
         os.makedirs(os.path.join(course_dir, ".cache"), exist_ok=True)
@@ -319,10 +371,14 @@ def crawl_and_gather(
             os.makedirs(os.path.join(staging, slug, ".cache"))
             watch = _PartialCrawl()
             logging.getLogger().addHandler(watch)
+            _crawl_context.cancel = cancel
             try:
                 course = _call_crawl(cookie_file, slug, staging)
             finally:
+                _crawl_context.cancel = None
                 logging.getLogger().removeHandler(watch)
+                if cancel is not None and cancel.is_set():
+                    raise Cancelled("The crawl was cancelled.")
             _sanitize_structure(course)
             seen: set[str] = set()
             tasks = [
@@ -341,8 +397,6 @@ def crawl_and_gather(
             ]
             cache.save_structure(str(course_dir), reading=reading, pages=pages, tasks=records)
         return tasks
-    except Exception as exc:  # noqa: BLE001 - every exception leaves typed
-        raise map_engine_error(exc) from exc
     finally:
         if cookie_file:
             remove_cookie_file(cookie_file)

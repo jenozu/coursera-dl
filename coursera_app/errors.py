@@ -81,6 +81,12 @@ class PathTooLong(AppError):
     hint = "Choose a download folder with a shorter path."
 
 
+class Cancelled(AppError):
+    code = "cancelled"
+    status = 409
+    hint = "Start the download again when you are ready."
+
+
 class SettingsError(AppError):
     code = "invalid_settings"
     status = 422

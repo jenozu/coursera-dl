@@ -70,6 +70,8 @@ Files are sorted by extension only:
 
 Generated reading pages and their formula resources are written only when readings, or everything, are selected.
 
+Only one download of a course runs at a time; a second one waits for the first. Existing files that could not be checked against the server are kept and listed as unverified.
+
 The download folder is meant for your own user account. Folders that other, untrusted users can write to are not supported.
 
 ## Tests

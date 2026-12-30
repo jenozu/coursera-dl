@@ -15,6 +15,7 @@ from coursera_app import cache
 from coursera_app.downloader import ItemResult, download_one, is_inside
 from coursera_app.engine import Task, map_engine_error
 from coursera_app.errors import AppError, DiskError
+from coursera_app.locks import course_lock
 
 # Failures that a freshly gathered address may fix.
 _STALE = {"expired", "http_401", "http_403", "http_404", "http_410"}
@@ -35,8 +36,17 @@ def run_downloads(
     """Download ``tasks`` one at a time; re-gather once for addresses that have gone stale.
 
     A full disk raises DiskError (every later file would fail too). Other file errors fail
-    that item only.
+    that item only. The course is locked against other downloads while this runs.
     """
+    with course_lock(course_dir, cancel):
+        return _run_locked(
+            tasks, root, course_dir, cancel, regather, download, on_start, on_result, on_progress
+        )
+
+
+def _run_locked(
+    tasks, root, course_dir, cancel, regather, download, on_start, on_result, on_progress
+) -> list[ItemResult]:
     manifest = cache.Manifest(course_dir)
 
     def one(task: Task) -> ItemResult:
@@ -80,11 +90,18 @@ def run_downloads(
                 fresh = {t.path: t for t in regather()}
             except AppError as exc:
                 for i in stale:
-                    results[i] = ItemResult(tasks[i].path, "failed", exc.code)
+                    results[i] = (
+                        ItemResult(tasks[i].path, "cancelled")
+                        if cancel.is_set()
+                        else ItemResult(tasks[i].path, "failed", exc.code)
+                    )
                     finish(tasks[i], results[i])
             else:
                 for i in stale:
-                    if tasks[i].path in fresh:
+                    if cancel.is_set():
+                        results[i] = ItemResult(tasks[i].path, "cancelled")
+                        finish(tasks[i], results[i])
+                    elif tasks[i].path in fresh:
                         known_bad = results[i].mismatch
                         results[i] = run(fresh[tasks[i].path])
                         results[i].mismatch |= known_bad
@@ -92,7 +109,13 @@ def run_downloads(
         for i, r in enumerate(results):
             path = tasks[i].path
             unchecked = manifest.size(path, tasks[i].url_id) is None
-            if r.status == "failed" and unchecked and not r.mismatch and _non_empty(path):
+            if (
+                r.status == "failed"
+                and r.error_code != "path_outside_output"
+                and unchecked
+                and not r.mismatch
+                and _non_empty(path)
+            ):
                 results[i] = ItemResult(path, "skipped", "unverified", attempts=r.attempts)
                 finish(tasks[i], results[i])
         return results
@@ -127,6 +150,8 @@ def summarize(items: list[dict]) -> dict:
         "skipped": count("skipped"),
         "failed": failed,
         "cancelled": cancelled,
+        # Kept files that could not be compared with the server (also counted as skipped).
+        "unverified": [i.get("file", "") for i in items if i.get("reason") == "unverified"],
         "state": state,
         "failures": [
             {"file": i.get("file", ""), "reason": i.get("reason") or "error"}

@@ -18,12 +18,17 @@ import random
 import re
 import threading
 import time
+import zlib
 from collections.abc import Callable
 from dataclasses import dataclass
 from email.utils import parsedate_to_datetime
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
 import requests
+from urllib3 import exceptions as urllib3_errors
+
+from coursera_app.errors import Cancelled
+from coursera_app.locks import file_lock
 
 _CHUNK = 64 * 1024
 _RETRY_STATUS = {408, 425, 429}  # plus every 5xx; anything else is permanent
@@ -118,6 +123,51 @@ def _retry_after(value: str | None) -> float | None:
         return None
 
 
+class _Undecodable(Exception):
+    pass
+
+
+class _Plain:
+    """An unencoded body: what arrives is what is written."""
+
+    complete = True
+
+    def feed(self, data: bytes):
+        yield data
+
+
+class _Inflate:
+    """A gzip or deflate body that knows whether its stream reached the end."""
+
+    def __init__(self, wbits: int) -> None:
+        self.wbits = wbits
+        self.stream = zlib.decompressobj(wbits)
+        self.complete = False
+
+    def feed(self, data: bytes):
+        while data:
+            if self.stream.eof:  # another gzip member follows
+                self.stream = zlib.decompressobj(self.wbits)
+            try:
+                out = self.stream.decompress(data, _CHUNK)
+            except zlib.error as exc:
+                raise _Undecodable from exc
+            self.complete = self.stream.eof
+            data = self.stream.unused_data if self.stream.eof else self.stream.unconsumed_tail
+            yield out
+
+
+def _decoder(encoding: str | None):
+    name = (encoding or "identity").strip().lower()
+    if name == "identity":
+        return _Plain()
+    if name in ("gzip", "x-gzip"):
+        return _Inflate(16 + zlib.MAX_WBITS)
+    if name == "deflate":
+        return _Inflate(zlib.MAX_WBITS)
+    raise _Undecodable
+
+
 class _Retry(Exception):
     def __init__(self, code: str, delay: float | None = None):
         super().__init__(code)
@@ -141,6 +191,9 @@ class _Fetch:
             _remove(p)
 
     def promote(self, source: str, size: int) -> ItemResult:
+        if _size(source) != size:  # something else touched the file: none of it can be trusted
+            self.drop_partial()
+            raise _Retry("size_mismatch", 0)
         os.replace(source, self.path)
         self.drop_partial()
         return ItemResult(self.path, "done", bytes_done=size)
@@ -207,7 +260,7 @@ class _Fetch:
         return self.promote(self.part, done)
 
     def full(self, r, meta: dict, offset: int) -> ItemResult:
-        encoded = bool(r.headers.get("Content-Encoding"))
+        encoded = (r.headers.get("Content-Encoding") or "identity").lower() != "identity"
         length = r.headers.get("Content-Length")
         chunked = "chunked" in (r.headers.get("Transfer-Encoding") or "").lower()
         if length is not None and length.isdigit():
@@ -250,16 +303,32 @@ class _Fetch:
         return self.promote(target, done)
 
     def stream(self, r, target: str, mode: str, done: int, total: int | None) -> int | None:
-        """Write the body. Returns the size reached, or None if cancelled."""
+        """Write the body as it arrives. Returns the size reached, or None if cancelled.
+
+        ``read1`` returns whatever the connection has delivered, so a slow link keeps what it
+        received and notices a cancel between packets rather than every 64 KiB.
+        """
+        decoder = _decoder(r.headers.get("Content-Encoding"))
         with open(target, mode) as f:
-            for chunk in r.iter_content(_CHUNK):
-                if self.cancel.is_set():
-                    return None
-                f.write(chunk)
-                done += len(chunk)
+            while not self.cancel.is_set():
+                try:
+                    data = r.raw.read1(_CHUNK, decode_content=False)
+                except (urllib3_errors.ReadTimeoutError, TimeoutError) as exc:
+                    raise _Retry("timeout") from exc
+                except (urllib3_errors.HTTPError, OSError) as exc:  # the connection, not the disk
+                    raise _Retry("network_error") from exc
+                if not data:
+                    break
+                for piece in decoder.feed(data):
+                    f.write(piece)
+                    done += len(piece)
                 if self.on_progress:
                     self.on_progress(self.path, done, total)
-        return None if self.cancel.is_set() else done
+        if self.cancel.is_set():
+            return None
+        if not decoder.complete:
+            raise _Retry("incomplete")
+        return done
 
 
 def download_one(
@@ -274,12 +343,26 @@ def download_one(
     expected_size: int | None = None,
     verify_existing: bool = False,
 ) -> ItemResult:
-    """Fetch one URL to ``path``.
+    """Fetch one URL to ``path``. Calls for the same path in this process take turns.
 
     An existing non-empty file is skipped, except that: with ``expected_size`` it must have that
     size; with ``verify_existing`` it is compared with the server's Content-Length. It is only
     ever replaced by a complete download.
     """
+    try:
+        with file_lock(path, cancel):
+            return _download_locked(
+                url, path, cancel, on_progress, timeout, max_attempts, base_delay,
+                expected_size, verify_existing,
+            )
+    except Cancelled:
+        return ItemResult(path, "cancelled")
+
+
+def _download_locked(
+    url, path, cancel, on_progress, timeout, max_attempts, base_delay, expected_size,
+    verify_existing,
+) -> ItemResult:
     existing = _size(path) if os.path.isfile(path) else 0
     if existing and (expected_size == existing or (expected_size is None and not verify_existing)):
         return ItemResult(path, "skipped", bytes_done=existing)
@@ -307,7 +390,7 @@ def download_one(
             code, delay = "timeout", backoff
         except (requests.ConnectionError, requests.exceptions.ChunkedEncodingError):
             code, delay = "network_error", backoff
-        except requests.exceptions.ContentDecodingError:
+        except (_Undecodable, requests.exceptions.ContentDecodingError):
             code, delay = "bad_response", backoff
         except requests.RequestException:  # malformed URL, redirect loop: retrying cannot help
             return ItemResult(

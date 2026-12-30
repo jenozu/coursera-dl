@@ -33,7 +33,8 @@ def _cache_dir(tmp_path):
 def test_real_crawl_writes_json_only_and_reading_pages(tmp_path, course_server, loopback_cookies):
     tasks = _gather(tmp_path, loopback_cookies)
     assert _names(tasks) == ["01@.mp4", "01@.srt", "intro-slides.pdf"]
-    assert sorted(p.name for p in _cache_dir(tmp_path).iterdir()) == ["structure.json"]
+    names = sorted(p.name for p in _cache_dir(tmp_path).iterdir())
+    assert names == ["download.lock", "structure.json"]
     assert not list(tmp_path.rglob("*.pkl"))
     [page] = [p for p in tmp_path.rglob("*.html") if "resource" not in p.parts]
     assert "Sample" in page.read_text(encoding="utf-8")

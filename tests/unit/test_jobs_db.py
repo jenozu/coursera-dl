@@ -132,7 +132,7 @@ def test_same_course_never_runs_twice_concurrently(env):
         return result
 
     m = env.manager(download=slow)
-    first, second = m.submit("c", ["video"]), m.submit("c", ["video"])
+    first, second = m.submit("c", ["video"]), m.submit("c", ["video", "subtitle"])
     m.start()
     assert m.wait(first) == "done" and m.wait(second) == "done"
     assert max(peak) == 1
@@ -141,7 +141,7 @@ def test_same_course_never_runs_twice_concurrently(env):
 
 def test_database_refuses_two_running_jobs_for_one_course(env):
     m = env.manager()
-    first, second = m.submit("c", ["video"]), m.submit("c", ["video"])
+    first, second = m.submit("c", ["video"]), m.submit("c", ["video", "subtitle"])
     with db.transaction(m.db_path) as conn:
         m._move(conn, first, "crawling")
     with pytest.raises(Exception, match="UNIQUE"), db.transaction(m.db_path) as conn:
@@ -317,7 +317,9 @@ def test_lost_final_write_does_not_block_the_queue(env, monkeypatch):
 
     monkeypatch.setattr(jobs.JobManager, "_end", flaky)
     m = env.manager()
-    first, second, other = (m.submit(s, ["video"]) for s in ("c", "c", "d"))
+    first = m.submit("c", ["video"])
+    second = m.submit("c", ["video", "subtitle"])
+    other = m.submit("d", ["video"])
     m.start()
     assert m.wait(other) == "done"
     assert [m.job(j)["status"] for j in (first, second)] == ["interrupted", "done"]

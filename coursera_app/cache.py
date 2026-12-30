@@ -87,7 +87,13 @@ def load_structure(course_dir: str, *, max_age: float = MAX_AGE_SECONDS) -> dict
 
     ``rel`` is relative to the download root, with "/" separators.
     """
-    data = _read(_path(course_dir, STRUCTURE))
+    try:
+        return _validate(_read(_path(course_dir, STRUCTURE)), max_age)
+    except (ValueError, OverflowError):  # for example an unparseable URL or an absurd number
+        return None
+
+
+def _validate(data: dict | None, max_age: float) -> dict | None:
     if data is None:
         return None
     created, tasks, pages = data.get("created"), data.get("tasks"), data.get("pages")

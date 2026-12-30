@@ -5,11 +5,11 @@ from __future__ import annotations
 import os
 import threading
 from collections.abc import Sequence
-from pathlib import Path
 
 from coursera_app import engine
 from coursera_app.downloader import download_one
-from coursera_app.security import safe_course_dir
+from coursera_app.locks import course_lock
+from coursera_app.security import check_course_path, safe_course_dir
 from coursera_app.services.download_service import run_downloads, summarize
 
 
@@ -53,29 +53,13 @@ def _filter_download_tasks(tasks: Sequence[dict], selected_types: Sequence[str])
     if not selected or "all" in selected:
         return list(tasks)
 
-    video_exts = {".mp4"}
-    subtitle_exts = {".srt", ".vtt"}
-    pdf_exts = {".pdf"}
-    assignment_exts = {".html", ".htm"}
+    groups = {"reading": "assignment", "other": "supplement", "notebook": "supplement"}
 
-    filtered = []
-    for task in tasks:
-        ext = Path(task.get("filename", "")).suffix.lower()
+    def group(task: dict) -> str:
+        kind = engine.classify(task.get("filename", ""))
+        return groups.get(kind, kind)
 
-        keep = (
-            ("video" in selected and ext in video_exts)
-            or ("subtitle" in selected and ext in subtitle_exts)
-            or ("pdf" in selected and ext in pdf_exts)
-            or ("assignment" in selected and ext in assignment_exts)
-            or (
-                "supplement" in selected
-                and ext not in video_exts | subtitle_exts | pdf_exts | assignment_exts
-            )
-        )
-        if keep:
-            filtered.append(task)
-
-    return filtered
+    return [task for task in tasks if group(task) in selected]
 
 
 def download_course(
@@ -87,6 +71,8 @@ def download_course(
 ) -> dict:
     """Crawl (via engine.py) and download one enrolled Coursera course.
 
+    A second call for the same course waits for the first to finish.
+
     Raises typed ``coursera_app.errors.AppError`` subclasses (roadmap 2.1); no blanket
     ``DownloadEngineError(str(exc))`` wrapping.
     """
@@ -94,6 +80,18 @@ def download_course(
         os.makedirs(output_dir, exist_ok=True)
     except OSError as exc:
         raise engine.map_engine_error(exc) from exc
+    course_dir = safe_course_dir(output_dir, course_slug)
+    check_course_path(course_dir)
+    try:
+        with course_lock(str(course_dir)):
+            return _download_course(
+                cookies, course_slug, output_dir, selected_types, str(course_dir)
+            )
+    except OSError as exc:
+        raise engine.map_engine_error(exc) from exc
+
+
+def _download_course(cookies, course_slug, output_dir, selected_types, course_dir) -> dict:
     partial = threading.Event()
 
     def gather(refresh: bool = False):
@@ -115,7 +113,7 @@ def download_course(
     results = run_downloads(
         [by_path[f["filename"]] for f in filtered],
         root=os.path.realpath(output_dir),
-        course_dir=str(safe_course_dir(output_dir, course_slug)),
+        course_dir=course_dir,
         cancel=threading.Event(),
         regather=lambda: gather(refresh=True),
         download=download_one,
@@ -138,5 +136,7 @@ def download_course(
         "skipped": summary["skipped"],
         "failed": summary["failed"],
         "failures": summary["failures"],
+        "unverified": len(summary["unverified"]),
+        "unverified_files": summary["unverified"],
         "output_dir": os.path.abspath(output_dir),
     }

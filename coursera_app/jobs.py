@@ -24,6 +24,7 @@ from collections.abc import Callable, Sequence
 from coursera_app import db, engine, tmpstore
 from coursera_app.downloader import ItemResult, download_one, url_id
 from coursera_app.errors import AppError, StorageError
+from coursera_app.locks import course_lock
 from coursera_app.logging_setup import redact
 from coursera_app.security import safe_course_dir, validate_slug
 from coursera_app.services.download_service import run_downloads, summarize
@@ -88,11 +89,18 @@ class JobManager:
             self._thread.start()
 
     def submit(self, slug: str, types: list[str]) -> int:
+        """Queue a job. The same course and selection already waiting is returned, not repeated."""
         validate_slug(slug)
         wanted = sorted(set(types))
         if not wanted or set(wanted) - KNOWN_TYPES:
             raise JobError(f"Choose at least one of: {', '.join(sorted(KNOWN_TYPES))}")
         with db.transaction(self.db_path) as conn:
+            waiting = conn.execute(
+                "SELECT id FROM jobs WHERE status = 'queued' AND slug = ? AND types_json = ?",
+                (slug, json.dumps(wanted)),
+            ).fetchone()
+            if waiting:
+                return waiting["id"]
             job_id = conn.execute(
                 "INSERT INTO jobs (slug, types_json) VALUES (?, ?)", (slug, json.dumps(wanted))
             ).lastrowid
@@ -262,7 +270,10 @@ class JobManager:
     def _run(self, job: dict, cancel: threading.Event) -> None:
         job_id = job["id"]
         try:
-            self._download_job(job, cancel)
+            os.makedirs(self.download_dir, exist_ok=True)
+            course_dir = str(safe_course_dir(self.download_dir, job["slug"]))
+            with course_lock(course_dir, cancel):  # held from the crawl to the last file
+                self._download_job(job, cancel)
         except Exception as exc:  # noqa: BLE001 - every failure ends the job, typed
             error = engine.map_engine_error(exc)
             if not isinstance(exc, AppError):
@@ -288,11 +299,11 @@ class JobManager:
                     reading="reading" in types,
                     max_age=self._max_age,
                     on_partial=partial.set,
+                    cancel=cancel,
                 ),
                 types,
             )
 
-        os.makedirs(self.download_dir, exist_ok=True)
         tasks = gather()
         if cancel.is_set():
             self._end(job_id, self._stopped_state())
