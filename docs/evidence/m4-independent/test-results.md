@@ -54,6 +54,11 @@ pauses in 24 seeds, with 629 `paused: auth` events, 594 resumes, 57 cancels and 
 `45562d1`: schema text unchanged; done stays done; downloading becomes interrupted, items too; queued stays queued
 and pauses when run with no sign-in.
 
+**Trial of the recommended corrections** (disposable worktree at `45562d1`, discarded afterwards, never
+committed): changing F1, F2 and F3 (6 lines) made the three matching reproductions XPASS. The existing suite then
+gave 2 failed, 396 passed, 17 skipped: `test_engine_refusal_stands_unless_the_check_disproves_it[network_error]`
+and `test_crawl_and_gather_raises_typed_error_not_wrapper`, both of which expect the behaviour F1 describes.
+
 ## 3. Boundary matrix (observed output)
 
 Expiry after a passing pre-check, two jobs queued:
