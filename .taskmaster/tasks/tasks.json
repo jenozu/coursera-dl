@@ -243,12 +243,12 @@
       {
         "title": "Robust fetch loop (roadmap 4.1)",
         "description": "Timeouts, .part streaming with atomic rename, skip complete files, Range resume, size check, backoff with jitter, Retry-After on 429, no retry on 401/403/404.",
-        "status": "pending",
+        "status": "in-progress",
         "priority": "medium",
         "dependencies": [
           13
         ],
-        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. Files: coursera_app/downloader.py, tests/unit/test_downloader.py, tests/fake_coursera.py.",
+        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. Files: coursera_app/downloader.py, tests/unit/test_downloader.py, tests/fake_coursera.py.\n\n[2026-12-29T19:08:36-05:00] plan (M3, built in one cloud session; no builder/verifier subagents): downloader.py (resume sidecar, Range/Content-Range, retries, Retry-After), cache.py (JSON manifest and structure cache), engine.py (crawl in private staging so no pickle is read from the download folder; engine reading files copied through path rules), services/download_service.py (shared download loop, one re-gather), db.py, schema.sql, jobs.py, tests.",
         "testStrategy": ".venv/Scripts/python.exe -m pytest -q tests/unit/test_downloader.py",
         "complexity": 7,
         "review": true,
@@ -799,12 +799,12 @@
       {
         "title": "M2-R1: bounded security and reliability corrections (PR #5)",
         "description": "Findings F01-F05 from docs/reports/M2_R1_ASSIGNMENT.md",
-        "status": "in-progress",
+        "status": "done",
         "priority": "high",
         "dependencies": [
           13
         ],
-        "details": "[2026-12-29T17:01:29-05:00] F01-F05 reproduced and fixed (code 5fe6ef3); gate 13 rerun PASS; see docs/reports/M2_R1_CORRECTIONS.md. Stays open until independent verification.",
+        "details": "[2026-12-29T17:01:29-05:00] F01-F05 reproduced and fixed (code 5fe6ef3); gate 13 rerun PASS; see docs/reports/M2_R1_CORRECTIONS.md. Stays open until independent verification.\n\n[2026-12-29T19:08:35-05:00] Reconciled at M3 preflight: owner states final independent M2-R2 verification PASSED at b5b4dc1 (M3 assignment, 2026-12-29); PR #5 merged as 44db33f; post-merge CI run 52642115271 green. No M2-R2 verification report was found in the repo branches, so this close rests on the owner statement.",
         "testStrategy": "pytest and ruff pass; independent verification of M2-R1 passes",
         "complexity": 6,
         "review": true,
@@ -815,12 +815,12 @@
       {
         "title": "M2-R2: residual corrections (cookie expiry, Windows temp fallback, advisories)",
         "description": "Findings R2-01..R2-03 on top of M2-R1 (task 40)",
-        "status": "in-progress",
+        "status": "done",
         "priority": "high",
         "dependencies": [
           13
         ],
-        "details": "[2026-12-29T17:13:59-05:00] plan: security.py, engine.py, tmpstore.py; tests/unit/test_m2_r2.py; verify against dl_coursera loader; advisories documented, no major upgrades without owner approval\n\n[2026-12-29T17:19:09-05:00] R2-01, R2-02 fixed (code 5194c7a), R2-03 documented; gate 13 PASS; CI green. Open until independent verification.\n\n[2026-12-29T17:50:56-05:00] Owner approved pytest>=9.0.3 and setuptools>=84.1.0; applied (aace0b6). CI green 4/4, audit pillow only. Gate 13 PASS. Windows 3.11.9 inherits ACL from a permissive LOCALAPPDATA: assessed non-blocking. Awaiting verification.\n\n[2026-12-29T18:11:45-05:00] Owner rejected the LOCALAPPDATA limitation. winsec.py: owner-only DACL, verified before write (b4fe332). CI 4/4 green, gate 13 PASS. Awaiting verification.",
+        "details": "[2026-12-29T17:13:59-05:00] plan: security.py, engine.py, tmpstore.py; tests/unit/test_m2_r2.py; verify against dl_coursera loader; advisories documented, no major upgrades without owner approval\n\n[2026-12-29T17:19:09-05:00] R2-01, R2-02 fixed (code 5194c7a), R2-03 documented; gate 13 PASS; CI green. Open until independent verification.\n\n[2026-12-29T17:50:56-05:00] Owner approved pytest>=9.0.3 and setuptools>=84.1.0; applied (aace0b6). CI green 4/4, audit pillow only. Gate 13 PASS. Windows 3.11.9 inherits ACL from a permissive LOCALAPPDATA: assessed non-blocking. Awaiting verification.\n\n[2026-12-29T18:11:45-05:00] Owner rejected the LOCALAPPDATA limitation. winsec.py: owner-only DACL, verified before write (b4fe332). CI 4/4 green, gate 13 PASS. Awaiting verification.\n\n[2026-12-29T19:08:35-05:00] Reconciled at M3 preflight: owner states final independent M2-R2 verification PASSED at b5b4dc1 (M3 assignment, 2026-12-29); PR #5 merged as 44db33f; post-merge CI run 52642115271 green. No M2-R2 verification report was found in the repo branches, so this close rests on the owner statement.",
         "testStrategy": "pytest and ruff pass; independent verification passes",
         "complexity": 5,
         "review": true,
@@ -871,7 +871,7 @@
         }
       ],
       "created": "2026-11-16",
-      "updated": "2026-12-29T18:11:45-05:00",
+      "updated": "2026-12-29T19:08:36-05:00",
       "goal": "Reliable local download manager (FastAPI + plain HTML/JS, Windows, 127.0.0.1 only) for Coursera material the user's own account is enrolled in.",
       "non_goals": [
         "No bypassing Coursera auth, enrollment, paywalls or DRM",
