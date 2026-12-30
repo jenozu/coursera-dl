@@ -483,6 +483,8 @@ class JobManager:
         ):
             # The sign-in expired while fresh addresses were being asked for.
             raise AuthExpired("Your Coursera session has expired.")
+        elif cancel.is_set():  # asked for while the sign-in was being checked
+            self._end(job_id, self._stopped_state())
         elif partial.is_set():
             self._end(job_id, "done_with_errors", "partial_course",
                       "Part of the course could not be read. Retry to fetch the rest.")

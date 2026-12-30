@@ -397,6 +397,22 @@ def test_failed_refresh_with_an_expired_sign_in_pauses(env, monkeypatch):
     assert m.wait(job) == "queued" and m.job(job)["paused"] == "auth"
 
 
+def test_cancel_during_the_check_after_a_failed_download_is_honoured(env):
+    checks = []
+
+    def check():
+        checks.append(1)
+        if len(checks) == 2:  # the check that follows the failed file
+            assert m.cancel(job)
+        return "valid"
+
+    env.server.faults["/files/b.mp4"] = [{"status": 404}] * 2
+    m = env.manager(check=check)
+    job = m.submit("c", ["video"])
+    m.start()
+    assert m.wait(job) == "cancelled" and len(checks) == 2
+
+
 def test_partly_read_course_with_an_expired_sign_in_pauses(env, monkeypatch):
     sign = Sign()
 
