@@ -46,3 +46,6 @@ Thumbs.db
 .claude/deploy-target
 .harness-backup/
 .harness-tmp/
+
+# Demo mode output
+demo-data/

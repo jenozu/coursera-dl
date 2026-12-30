@@ -10,6 +10,7 @@ from __future__ import annotations
 import contextlib
 import hmac
 import logging
+import mimetypes
 import os
 import threading
 from pathlib import Path
@@ -40,6 +41,11 @@ _HEADERS = [
     (b"referrer-policy", b"no-referrer"),
     (b"cache-control", b"no-store"),
 ]
+
+
+# Windows takes these from the registry, where .js is often "text/plain", which nosniff blocks.
+for _type, _ext in (("text/javascript", ".js"), ("text/css", ".css"), ("image/svg+xml", ".svg")):
+    mimetypes.add_type(_type, _ext)
 
 
 def error_body(code: str, message: str, hint: str = "") -> dict:

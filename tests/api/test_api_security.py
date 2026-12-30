@@ -97,7 +97,10 @@ def test_no_response_or_file_contains_the_sign_in_value(app, tmp_path, caplog):
     seen.append(caplog.text)
     for file in (tmp_path / "data").rglob("*"):
         if file.is_file():
-            seen.append(file.read_bytes().decode("latin-1"))
+            try:
+                seen.append(file.read_bytes().decode("latin-1"))
+            except PermissionError:  # Windows: the running app holds its lock file
+                assert file.suffix == ".lock"
     assert not [s[:200] for s in seen if secret in s]
 
 
