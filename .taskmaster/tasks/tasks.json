@@ -379,7 +379,7 @@
           18,
           19
         ],
-        "details": "[2026-12-29T19:36:19-05:00] script check passed: 2 command(s), 15.1s, no model used\n\n[2026-12-29T20:32:20-05:00] script check passed: 2 command(s), 21.5s, no model used",
+        "details": "[2026-12-29T19:36:19-05:00] script check passed: 2 command(s), 15.1s, no model used\n\n[2026-12-29T20:32:20-05:00] script check passed: 2 command(s), 21.5s, no model used\n\n[2026-12-30T11:12:18-05:00] M3 ACCEPTED by the owner on 2026-12-30. Approved checkpoint 9c65329; independent verification c82450a (M3-R1 PASS) on review/m3-verification. PR #6 merged into rebuild/fastapi with a regular merge commit 963f6ad (parents 44db33f + 9c65329, tree identical to 9c65329). Post-merge CI run 52787851745: 4/4 jobs success; Ubuntu 356 passed/20 skipped, Windows 362/14; ruff clean; pip_audit reports pillow 13.0.0 CVE-2026-137940 (accepted for continued development only). Residuals R1-R5 are tasks 42, 43, 46, 47, 44. Three M3 manual checks remain NOT YET PERFORMED.",
         "testStrategy": "python .taskmaster/run_checks.py run --only <id>",
         "complexity": 3,
         "runner": "script",
@@ -410,7 +410,7 @@
         "dependencies": [
           20
         ],
-        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. File: services/auth_service.py.",
+        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. File: services/auth_service.py.\n\n[2026-12-30T11:12:18-05:00] Carried into M4 from earlier reports: (a) 24-hour expiry given to session cookies (docs/reports/M2_R2_CORRECTIONS.md): decide with the session check; (b) Windows CI test for the scratch folder's access list (docs/evidence/m3-r1/finding-dispositions.md: add with M4 auth hardening).",
         "testStrategy": ".venv/Scripts/python.exe -m pytest -q tests/unit/test_auth_service.py",
         "complexity": 4,
         "review": true,
@@ -490,7 +490,7 @@
         "dependencies": [
           24
         ],
-        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. Files: coursera_app/main.py, security.py, run.py. Dependencies fastapi and uvicorn are required by the PRD.",
+        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. Files: coursera_app/main.py, security.py, run.py. Dependencies fastapi and uvicorn are required by the PRD.\n\n[2026-12-30T11:12:18-05:00] Carried into M5 from earlier reports: redact logging extra= fields and records built without the factory, and check uvicorn's access formatter, with an explicit safe-logging contract before JobManager is wired up (M2-R1 F05); wire logging in main.py; raw settings OSError. M5 is not accepted until tasks 42 and 43 are done (gate 45).",
         "testStrategy": ".venv/Scripts/python.exe -m pytest -q tests/api/test_api_security.py",
         "complexity": 6,
         "review": true,
@@ -789,12 +789,23 @@
         "dependencies": [
           37
         ],
-        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. ",
+        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first.\n\n[2026-12-30T11:12:18-05:00] Release conditions: subtask 39.1 (Pillow) and task 47 (M3 residual R4) must be done first.",
         "testStrategy": "Tag builds an artifact; upgrade notes read cleanly.",
         "complexity": 3,
         "phase": 8,
         "id": 39,
-        "subtasks": []
+        "subtasks": [
+          {
+            "title": "Reassess the Pillow advisory before the final release",
+            "description": "pillow 13.0.0, CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9, comes in only through streamlit (used by the legacy app). No fixed release on PyPI on 2026-12-30. Owner accepted it on 2026-12-30 for continued development only. Never suppress: no --ignore-vuln, keep the CI audit step.",
+            "status": "pending",
+            "dependencies": [],
+            "details": "Required before the final release. Acceptance: (1) a fresh install of the release requirements is audited with pip_audit and the output recorded; (2) Pillow is absent (expected once task 31 removes Streamlit: verify it, do not assume) or is a fixed version; (3) otherwise the release waits for a written owner decision; (4) no advisory is suppressed.",
+            "testStrategy": "Fresh venv: pip install -r requirements.txt; python -m pip_audit -r requirements.txt; python -m pip show pillow",
+            "complexity": 2,
+            "id": 1
+          }
+        ]
       },
       {
         "title": "M2-R1: bounded security and reliability corrections (PR #5)",
@@ -804,7 +815,7 @@
         "dependencies": [
           13
         ],
-        "details": "[2026-12-29T17:01:29-05:00] F01-F05 reproduced and fixed (code 5fe6ef3); gate 13 rerun PASS; see docs/reports/M2_R1_CORRECTIONS.md. Stays open until independent verification.\n\n[2026-12-29T19:08:35-05:00] Reconciled at M3 preflight: owner states final independent M2-R2 verification PASSED at b5b4dc1 (M3 assignment, 2026-12-29); PR #5 merged as 44db33f; post-merge CI run 52642115271 green. No M2-R2 verification report was found in the repo branches, so this close rests on the owner statement.",
+        "details": "[2026-12-29T17:01:29-05:00] F01-F05 reproduced and fixed (code 5fe6ef3); gate 13 rerun PASS; see docs/reports/M2_R1_CORRECTIONS.md. Stays open until independent verification.\n\n[2026-12-29T19:08:35-05:00] Reconciled at M3 preflight: owner states final independent M2-R2 verification PASSED at b5b4dc1 (M3 assignment, 2026-12-29); PR #5 merged as 44db33f; post-merge CI run 52642115271 green. No M2-R2 verification report was found in the repo branches, so this close rests on the owner statement.\n\n[2026-12-30T11:12:18-05:00] M3 acceptance reconciliation (2026-12-30), status stays done. Evidence: (1) M2-R1 independent verification (branch review/m2-r1-verification, 660cddc) gave HOLD at fcfcd60; task 41 then addressed its cookie-expiry blocker and follow-ups. (2) The owner states M2-R2 independent verification PASSED at b5b4dc1; PR #5 merged as 44db33f; post-merge CI run 52642115271 green. (3) No M2-R2 verification report exists on any branch, so (2) rests on the owner's statement. The M3-R1 review found no regression in M2 credential protection: that is regression evidence, not an M2-R2 verification.",
         "testStrategy": "pytest and ruff pass; independent verification of M2-R1 passes",
         "complexity": 6,
         "review": true,
@@ -820,12 +831,139 @@
         "dependencies": [
           13
         ],
-        "details": "[2026-12-29T17:13:59-05:00] plan: security.py, engine.py, tmpstore.py; tests/unit/test_m2_r2.py; verify against dl_coursera loader; advisories documented, no major upgrades without owner approval\n\n[2026-12-29T17:19:09-05:00] R2-01, R2-02 fixed (code 5194c7a), R2-03 documented; gate 13 PASS; CI green. Open until independent verification.\n\n[2026-12-29T17:50:56-05:00] Owner approved pytest>=9.0.3 and setuptools>=84.1.0; applied (aace0b6). CI green 4/4, audit pillow only. Gate 13 PASS. Windows 3.11.9 inherits ACL from a permissive LOCALAPPDATA: assessed non-blocking. Awaiting verification.\n\n[2026-12-29T18:11:45-05:00] Owner rejected the LOCALAPPDATA limitation. winsec.py: owner-only DACL, verified before write (b4fe332). CI 4/4 green, gate 13 PASS. Awaiting verification.\n\n[2026-12-29T19:08:35-05:00] Reconciled at M3 preflight: owner states final independent M2-R2 verification PASSED at b5b4dc1 (M3 assignment, 2026-12-29); PR #5 merged as 44db33f; post-merge CI run 52642115271 green. No M2-R2 verification report was found in the repo branches, so this close rests on the owner statement.",
+        "details": "[2026-12-29T17:13:59-05:00] plan: security.py, engine.py, tmpstore.py; tests/unit/test_m2_r2.py; verify against dl_coursera loader; advisories documented, no major upgrades without owner approval\n\n[2026-12-29T17:19:09-05:00] R2-01, R2-02 fixed (code 5194c7a), R2-03 documented; gate 13 PASS; CI green. Open until independent verification.\n\n[2026-12-29T17:50:56-05:00] Owner approved pytest>=9.0.3 and setuptools>=84.1.0; applied (aace0b6). CI green 4/4, audit pillow only. Gate 13 PASS. Windows 3.11.9 inherits ACL from a permissive LOCALAPPDATA: assessed non-blocking. Awaiting verification.\n\n[2026-12-29T18:11:45-05:00] Owner rejected the LOCALAPPDATA limitation. winsec.py: owner-only DACL, verified before write (b4fe332). CI 4/4 green, gate 13 PASS. Awaiting verification.\n\n[2026-12-29T19:08:35-05:00] Reconciled at M3 preflight: owner states final independent M2-R2 verification PASSED at b5b4dc1 (M3 assignment, 2026-12-29); PR #5 merged as 44db33f; post-merge CI run 52642115271 green. No M2-R2 verification report was found in the repo branches, so this close rests on the owner statement.\n\n[2026-12-30T11:12:18-05:00] M3 acceptance reconciliation (2026-12-30), status stays done. Evidence: (1) M2-R1 independent verification (branch review/m2-r1-verification, 660cddc) gave HOLD at fcfcd60; task 41 then addressed its cookie-expiry blocker and follow-ups. (2) The owner states M2-R2 independent verification PASSED at b5b4dc1; PR #5 merged as 44db33f; post-merge CI run 52642115271 green. (3) No M2-R2 verification report exists on any branch, so (2) rests on the owner's statement. The M3-R1 review found no regression in M2 credential protection: that is regression evidence, not an M2-R2 verification.",
         "testStrategy": "pytest and ruff pass; independent verification passes",
         "complexity": 5,
         "review": true,
         "phase": 2,
         "id": 41,
+        "subtasks": []
+      },
+      {
+        "title": "M3 residual R1: fail when the filesystem cannot lock (required before M5 acceptance)",
+        "description": "The course and file locks treat every OSError as 'another download holds it', so on a filesystem without locking support a download waits forever with no message.",
+        "status": "pending",
+        "priority": "high",
+        "dependencies": [
+          24
+        ],
+        "details": "REQUIRED before M5 acceptance (owner, 2026-12-30). coursera_app/locks.py and tmpstore._try_lock (also used by the cookie sweep: keep its behavior). Source: docs/reports/M3_R1_INDEPENDENT_VERIFICATION.md on branch review/m3-verification at c82450a. Acceptance: (1) only 'would block' errors wait (POSIX EWOULDBLOCK/EAGAIN; Windows EACCES/EDEADLOCK from msvcrt.locking); (2) any other locking error, including ENOLCK and EOPNOTSUPP, ends the job quickly with a typed storage error and a message naming the folder, in JobManager and in the legacy path while it exists; (3) real contention between two processes still waits and can be cancelled; (4) no lock handle is left open; (5) Windows and Linux CI pass.",
+        "testStrategy": ".venv/Scripts/python.exe -m pytest -q tests/unit/test_m3_r1.py plus new fault-injection tests for ENOLCK and EOPNOTSUPP (model: test_filesystem_without_locks_does_not_wait_forever in docs/evidence/m3-r1-independent/repro on review/m3-verification)",
+        "complexity": 5,
+        "review": true,
+        "phase": 5,
+        "id": 42,
+        "subtasks": []
+      },
+      {
+        "title": "M3 residual R2: overall crawl deadline and bounded cancel (required before M5 acceptance)",
+        "description": "A server that trickles bytes can hold a crawl request without limit and delay cancel until the reply ends; a download has no total time ceiling.",
+        "status": "pending",
+        "priority": "high",
+        "dependencies": [
+          24
+        ],
+        "details": "REQUIRED before M5 acceptance (owner, 2026-12-30). Covers the F4 and F2 residuals in docs/evidence/m3-r1/finding-dispositions.md. coursera_app/engine.py, downloader.py, jobs.py. Source: docs/reports/M3_R1_INDEPENDENT_VERIFICATION.md on branch review/m3-verification at c82450a. Acceptance: (1) one wall-clock deadline for the whole crawl and gather, configurable, default documented, enforced while bytes are still arriving; (2) when it expires the job fails with a typed retryable network error, no partial cache is written and the temporary cookie file is removed; (3) cancel during a trickling or silent crawl reply returns within a documented bound of a few seconds, not the length of the reply; (4) nothing left running can write files, hold a lock or keep a cookie file after the job ends; (5) downloads: either a minimum-progress bound that ends a trickling transfer and keeps .part resumable, or a written owner decision to accept no ceiling; (6) no new dependency. Roadmap 4.3 'cancel within one chunk interval' currently holds only while data flows.",
+        "testStrategy": ".venv/Scripts/python.exe -m pytest -q: local trickling-server and silent-server tests with short injected timeouts for deadline, cancel bound, no cache written and cookie file removed",
+        "complexity": 7,
+        "review": true,
+        "phase": 5,
+        "id": 43,
+        "subtasks": []
+      },
+      {
+        "title": "M3 residual R5: check the course path before taking the course lock",
+        "description": "JobManager takes the course lock before check_course_path, so a too-deep path on Windows without long paths may report storage_error instead of path_too_long.",
+        "status": "pending",
+        "priority": "medium",
+        "dependencies": [
+          24
+        ],
+        "details": "coursera_app/jobs.py _run. Source: docs/reports/M3_R1_INDEPENDENT_VERIFICATION.md on branch review/m3-verification at c82450a. Seen by reading the source only, not reproduced. Acceptance: (1) the path check runs before any lock file or folder is created; (2) a too-deep path reports path_too_long; (3) a test covers the order; (4) no other error code changes.",
+        "testStrategy": ".venv/Scripts/python.exe -m pytest -q tests/unit/test_jobs_db.py tests/unit/test_m3_r1.py with a test that forces check_course_path to fail",
+        "complexity": 3,
+        "phase": 5,
+        "id": 44,
+        "subtasks": []
+      },
+      {
+        "title": "M5 acceptance conditions: R1 and R2 closed",
+        "description": "Owner condition (2026-12-30): M5 is not accepted until the lock-support fix (task 42) and the crawl deadline (task 43) are done.",
+        "status": "pending",
+        "priority": "medium",
+        "dependencies": [
+          28,
+          42,
+          43
+        ],
+        "details": "Do not mark M5 complete or open its PR for acceptance while tasks 42 or 43 are open. Do not close this by cancelling them; only a written owner decision changes the condition.",
+        "testStrategy": "python .taskmaster/run_checks.py run --only <id>",
+        "complexity": 1,
+        "runner": "script",
+        "check": [
+          [
+            ".venv/Scripts/python.exe",
+            "-m",
+            "ruff",
+            "check",
+            "."
+          ],
+          [
+            ".venv/Scripts/python.exe",
+            "-m",
+            "pytest",
+            "-q"
+          ]
+        ],
+        "phase": 5,
+        "id": 45,
+        "subtasks": []
+      },
+      {
+        "title": "M3 residual R3: show a waiting state when a course is busy",
+        "description": "A job waiting for a busy course shows 'crawling' and holds back jobs for other courses; a second legacy tab waits with no message.",
+        "status": "pending",
+        "priority": "medium",
+        "dependencies": [
+          28
+        ],
+        "details": "coursera_app/jobs.py, API job status, coursera_app/web. Source: docs/reports/M3_R1_INDEPENDENT_VERIFICATION.md on branch review/m3-verification at c82450a. Acceptance: (1) a job waiting for a course lock reports a distinct waiting state or reason through the API, and the UI shows it with a message naming the course; (2) queued jobs for other courses keep running while it waits; (3) a waiting job can be cancelled and ends promptly; (4) two jobs for the same course still never write at the same time; (5) a schema change, if any, keeps existing databases readable. The legacy tab is removed in M7 and needs no change.",
+        "testStrategy": ".venv/Scripts/python.exe -m pytest -q tests/unit/test_jobs_db.py tests/api with a held course lock; UI message checked by hand or in the phase 6 manual checks",
+        "complexity": 4,
+        "phase": 6,
+        "id": 46,
+        "subtasks": []
+      },
+      {
+        "title": "M3 residual R4: decide on non-conforming compressed replies from live evidence",
+        "description": "Raw deflate and zero-padded gzip replies are refused. Only a server that ignores Accept-Encoding: identity would send them.",
+        "status": "pending",
+        "priority": "low",
+        "dependencies": [
+          37
+        ],
+        "details": "coursera_app/downloader.py. Source: docs/reports/M3_R1_INDEPENDENT_VERIFICATION.md on branch review/m3-verification at c82450a. Acceptance: after the live end-to-end checklist (task 37) either (a) no download failed because of reply encoding, recorded in the task log with what was run, or (b) the observed variant is accepted, with tests showing truncated and corrupt compressed bodies are still refused. Do not loosen decoding without live evidence.",
+        "testStrategy": "Task 37 results logged; if code changes, .venv/Scripts/python.exe -m pytest -q tests/unit/test_m3_r1.py plus a test for the new variant",
+        "complexity": 3,
+        "phase": 8,
+        "id": 47,
+        "subtasks": []
+      },
+      {
+        "title": "Reassess the Pillow advisory before closing M4",
+        "description": "pillow 13.0.0, CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9, comes in only through streamlit (used by the legacy app). No fixed release on PyPI on 2026-12-30. Owner accepted it on 2026-12-30 for continued development only. Never suppress: no --ignore-vuln, keep the CI audit step.",
+        "status": "pending",
+        "priority": "medium",
+        "dependencies": [
+          21,
+          22,
+          23
+        ],
+        "details": "Required before M4 is closed. Acceptance: (1) run pip_audit -r requirements.txt and check for a newer Pillow; record date, versions and output in the task log and the phase report; (2) if a fixed release exists, upgrade or constrain it in requirements.txt, with tests and CI green; (3) if none exists, the owner accepts it again in writing before M4 is accepted; (4) confirm coursera_app and app.py still do not use PIL.ImageMath.",
+        "testStrategy": ".venv/Scripts/python.exe -m pip_audit -r requirements.txt output recorded; grep -rn ImageMath app.py coursera_app finds nothing",
+        "complexity": 2,
+        "phase": 4,
+        "id": 48,
         "subtasks": []
       }
     ],
@@ -871,7 +1009,7 @@
         }
       ],
       "created": "2026-11-16",
-      "updated": "2026-12-29T20:32:20-05:00",
+      "updated": "2026-12-30T11:12:18-05:00",
       "goal": "Reliable local download manager (FastAPI + plain HTML/JS, Windows, 127.0.0.1 only) for Coursera material the user's own account is enrolled in.",
       "non_goals": [
         "No bypassing Coursera auth, enrollment, paywalls or DRM",

@@ -19,9 +19,9 @@ Never update it per task.
 ---
 
 ## Now (overwrite each time, max 6 lines)
-- M3 + M3-R1 fixes on `phase-3`, PR #6 open. NOT merged: awaits independent re-check and owner approval.
-- Do not start M4, run merge_gate or tick M3 until the owner accepts. See docs/reports/M3_R1_CORRECTIONS.md.
-- Pillow CVE-2026-137940: no fixed release on PyPI at 2026-12-29 (13.0.0 is latest). Recheck before accepting M3.
+- M3 accepted 2026-12-30 (PR #6, merge 963f6ad). M4 not started; `tasks.py next` = 21. Prompt: docs/prompts/M4_IMPLEMENTATION_PROMPT.md.
+- M5 is not accepted until tasks 42 (no-lock filesystems) and 43 (crawl deadline) are done (gate 45).
+- Pillow CVE-2026-137940 accepted for continued development only: recheck at task 48 (M4) and 39.1 (release).
 - Manual checks NOT YET PERFORMED: 4 M1 + 2 M2 + 3 M3 (.taskmaster/docs/manual-checks.md).
 
 ## Facts (stable, max 15 lines)
@@ -33,12 +33,14 @@ Never update it per task.
 - Phase 8 needs the user on Windows with a real Coursera account.
 
 ## Decisions since the PRD (max 8 lines, newest first; full text in the PRD decision log)
+- 2026-12-30: M3 accepted; Pillow accepted for development only; R1 and crawl deadline required before M5 acceptance.
 - 2026-12-29: rebuild/fastapi is the trunk until M7; main is merged into only at cutover. PR #2 had landed on
   harness-bootstrap, so v2.2.1 reached the trunk via PR #3.
 - 2026-11-16: Built with master-harness v2.2.0: lead (Opus) → phase-runner (Sonnet) → builders
   haiku → sonnet → opus. Manual checks batched per phase.
 
 ## Learned / gotchas (max 15 lines, newest first)
+- merge_gate.py squashes and deletes the head branch; the owner wants regular merges and branches kept: open the PR and stop.
 - Engine writes scratch trees deeper than MAX_PATH: tmpstore.long_path. CI Windows has long paths on, so it proves little.
 - CI uses default pull_request types: changing a PR's base starts no run, and there is no workflow_dispatch (close/reopen the PR to re-run).
 - engine.py is the only dl_coursera importer (test enforces it); legacy download_engine delegates to it.

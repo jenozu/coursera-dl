@@ -15,3 +15,4 @@ Ideas that are not part of the current plan. Append only; review at milestone en
 2026-12-29: reassess pillow CVE-2026-137940 when 13.1.0 is on PyPI (before M3 closes); pytest advisory needs the <9 pin lifted
 2026-12-29: dl_coursera crawl has no request timeouts and cannot be cancelled mid-crawl (found in M3)
 2026-12-29: dl_coursera 1.0.1 does not list notebook items (M3); evaluate 1.1.0 separately
+- 2026-12-30: still deferred, not yet tasks: job-wide back-off on repeated 429 (roadmap 4.6); fsync before rename; long paths on Windows without long-path support; hostile shared download folders; legacy handlers showing exception text (leaves with M7). See docs/reports/M3_ACCEPTANCE.md.

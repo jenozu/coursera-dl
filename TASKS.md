@@ -3,7 +3,7 @@
 Generated from `.taskmaster/tasks/tasks.json` (the source of truth). Never edit by hand; regenerate with
 `python .taskmaster/render_tasks_md.py`.
 
-**Progress: 22/41 tasks done.**
+**Progress: 22/48 tasks done.**
 
 ## Phase 0 - Prep
 
@@ -100,6 +100,9 @@ Generated from `.taskmaster/tasks/tasks.json` (the source of truth). Never edit 
 - [ ] **24. Phase 4 gate: ruff and pytest pass** _(after 21, 22, 23)_\
   Free script gate before the phase PR.\
   _Test:_ python .taskmaster/run_checks.py run --only <id>
+- [ ] **48. Reassess the Pillow advisory before closing M4** _(after 21, 22, 23)_\
+  pillow 13.0.0, CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9, comes in only through streamlit (used by the legacy app). No fixed release on PyPI on 2026-12-30. Owner accepted it on 2026-12-30 for continued development only. Never suppress: no --ignore-vuln, keep the CI audit step.\
+  _Test:_ .venv/Scripts/python.exe -m pip_audit -r requirements.txt output recorded; grep -rn ImageMath app.py coursera_app finds nothing
 
 ## Phase 5 - API
 
@@ -115,6 +118,18 @@ Generated from `.taskmaster/tasks/tasks.json` (the source of truth). Never edit 
 - [ ] **28. Phase 5 gate: ruff and pytest pass** _(after 25, 26, 27)_\
   Free script gate before the phase PR.\
   _Test:_ python .taskmaster/run_checks.py run --only <id>
+- [ ] **42. M3 residual R1: fail when the filesystem cannot lock (required before M5 acceptance)** _(after 24)_\
+  The course and file locks treat every OSError as 'another download holds it', so on a filesystem without locking support a download waits forever with no message.\
+  _Test:_ .venv/Scripts/python.exe -m pytest -q tests/unit/test_m3_r1.py plus new fault-injection tests for ENOLCK and EOPNOTSUPP (model: test_filesystem_without_locks_does_not_wait_forever in docs/evidence/m3-r1-independent/repro on review/m3-verification)
+- [ ] **43. M3 residual R2: overall crawl deadline and bounded cancel (required before M5 acceptance)** _(after 24)_\
+  A server that trickles bytes can hold a crawl request without limit and delay cancel until the reply ends; a download has no total time ceiling.\
+  _Test:_ .venv/Scripts/python.exe -m pytest -q: local trickling-server and silent-server tests with short injected timeouts for deadline, cancel bound, no cache written and cookie file removed
+- [ ] **44. M3 residual R5: check the course path before taking the course lock** _(after 24)_\
+  JobManager takes the course lock before check_course_path, so a too-deep path on Windows without long paths may report storage_error instead of path_too_long.\
+  _Test:_ .venv/Scripts/python.exe -m pytest -q tests/unit/test_jobs_db.py tests/unit/test_m3_r1.py with a test that forces check_course_path to fail
+- [ ] **45. M5 acceptance conditions: R1 and R2 closed** _(after 28, 42, 43)_\
+  Owner condition (2026-12-30): M5 is not accepted until the lock-support fix (task 42) and the crawl deadline (task 43) are done.\
+  _Test:_ python .taskmaster/run_checks.py run --only <id>
 
 ## Phase 6 - Web UI
 
@@ -127,6 +142,9 @@ Generated from `.taskmaster/tasks/tasks.json` (the source of truth). Never edit 
 - [ ] **30. Phase 6 gate: ruff and pytest pass** _(after 29)_\
   Free script gate before the phase PR.\
   _Test:_ python .taskmaster/run_checks.py run --only <id>
+- [ ] **46. M3 residual R3: show a waiting state when a course is busy** _(after 28)_\
+  A job waiting for a busy course shows 'crawling' and holds back jobs for other courses; a second legacy tab waits with no message.\
+  _Test:_ .venv/Scripts/python.exe -m pytest -q tests/unit/test_jobs_db.py tests/api with a held course lock; UI message checked by hand or in the phase 6 manual checks
 
 ## Phase 7 - Cutover and docs
 
@@ -160,3 +178,7 @@ Generated from `.taskmaster/tasks/tasks.json` (the source of truth). Never edit 
 - [ ] **39. Versioning and release (roadmap 8.3)** _(after 37)_\
   __version__, CHANGELOG, tagged release with zip, upgrade notes including pinning dl-coursera.\
   _Test:_ Tag builds an artifact; upgrade notes read cleanly.
+  - [ ] 39.1 Reassess the Pillow advisory before the final release
+- [ ] **47. M3 residual R4: decide on non-conforming compressed replies from live evidence** _(after 37)_\
+  Raw deflate and zero-padded gzip replies are refused. Only a server that ignores Accept-Encoding: identity would send them.\
+  _Test:_ Task 37 results logged; if code changes, .venv/Scripts/python.exe -m pytest -q tests/unit/test_m3_r1.py plus a test for the new variant
