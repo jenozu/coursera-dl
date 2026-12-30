@@ -204,7 +204,7 @@ class _Handler(BaseHTTPRequestHandler):
 
 
 class FakeCoursera:
-    def __init__(self) -> None:
+    def __init__(self, port: int = 0) -> None:
         self.files: dict[str, bytes] = {}
         self.faults: dict[str, list[dict]] = {}
         self.requests: list[tuple[str, dict]] = []
@@ -212,7 +212,7 @@ class FakeCoursera:
         self.signature = ""
         self.specializations: dict[str, list[str]] = {}  # slug -> course slugs
         self.refused: set[str] = set()  # course ids: C1 is SLUG, C0 the engine's probe course
-        self._httpd = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+        self._httpd = ThreadingHTTPServer(("127.0.0.1", port), _Handler)
         self._httpd.daemon_threads = True
         self._httpd.fake = self
         self._thread = threading.Thread(

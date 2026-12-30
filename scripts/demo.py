@@ -17,6 +17,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+# The same address every time, so that downloads can be resumed after a restart.
+FAKE_PORT = 8769
+
 
 def start_fake():
     """Point the app and the engine at a local fake server and fill it with sample files."""
@@ -26,7 +29,10 @@ def start_fake():
     from coursera_app.services import auth_service
     from tests.fake_coursera import FakeCoursera
 
-    server = FakeCoursera()
+    try:
+        server = FakeCoursera(FAKE_PORT)
+    except OSError:  # taken: another demo is running
+        server = FakeCoursera()
     server.start()
     define.URL_ROOT = Crawler.URL_ROOT = server.base_url
     auth_service.MEMBERSHIPS_URL = f"{server.base_url}/memberships"

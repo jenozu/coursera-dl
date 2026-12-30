@@ -12,7 +12,7 @@ Start with `.\.venv\Scripts\python.exe scripts\demo.py` (see the README).
 - [ ] Choose individual files and download only some
 - [ ] Sample Course Two fails with a readable reason
 - [ ] Library lists the files; **Open folder** opens Explorer
-- [ ] Press Ctrl+C during a download, start again: the job shows as interrupted and resumes
+- [ ] Press Ctrl+C during a download and start again: **History** shows the job as interrupted; reconnect, then **Resume** completes it
 
 ## B. With your account
 
