@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 import os
 import re
+import secrets
 import time
 import unicodedata
 from pathlib import Path
@@ -224,9 +225,9 @@ def safe_file_path(
 
 def is_allowed_host(host_header: str, port: int) -> bool:
     """True only for 127.0.0.1:<port> or localhost:<port> (DNS-rebinding defence)."""
-    raise NotImplementedError("roadmap 5.1")
+    return host_header.lower() in (f"127.0.0.1:{port}", f"localhost:{port}")
 
 
 def new_launch_token() -> str:
     """Random per-launch token the page must send on every API call."""
-    raise NotImplementedError("roadmap 5.1")
+    return secrets.token_urlsafe(32)

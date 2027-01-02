@@ -82,6 +82,20 @@ class RedactingFilter(logging.Filter):
         return True
 
 
+class RedactingFormatter(logging.Formatter):
+    """Redacts the finished line: the safe-logging contract for every handler this app adds.
+
+    It catches what the record filter cannot, such as ``extra=`` fields named in a format
+    string and records built without the record factory.
+    """
+
+    def format(self, record: logging.LogRecord) -> str:
+        return redact(super().format(record))
+
+
+_FORMAT = "%(asctime)s %(levelname)s %(name)s: %(message)s"
+
+
 def install_redaction() -> None:
     """Redact every record when it is created, before any handler sees it. Idempotent.
 
@@ -119,9 +133,23 @@ def setup_logging(log_dir: str = "data/logs", level: int = logging.INFO) -> logg
         os.path.join(log_dir, "app.log"), maxBytes=1_000_000, backupCount=3, encoding="utf-8"
     )
     handler.set_name(_HANDLER_NAME)
-    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
+    handler.setFormatter(RedactingFormatter(_FORMAT))
     handler.addFilter(RedactingFilter())
     root.addHandler(handler)
     if root.level > level or root.level == logging.NOTSET:
         root.setLevel(level)
+    return handler
+
+
+def add_console_logging(level: int = logging.WARNING) -> logging.Handler:
+    """Warnings, errors and sign-in steps on the launcher's window, redacted like the file."""
+    install_redaction()
+    handler = logging.StreamHandler()
+    handler.setLevel(min(level, logging.INFO))
+    handler.addFilter(
+        lambda record: record.levelno >= level or record.name == "coursera_app.signin"
+    )
+    handler.setFormatter(RedactingFormatter(_FORMAT))
+    handler.addFilter(RedactingFilter())
+    logging.getLogger().addHandler(handler)
     return handler

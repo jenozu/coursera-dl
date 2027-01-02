@@ -1,110 +1,94 @@
 # Coursera Downloader
 
-A local tool for downloading course material that your own Coursera account is enrolled in.
+A local app for downloading course material that your own Coursera account is enrolled in. It runs on your
+computer only (`127.0.0.1`), with a web page as its interface.
 
-> Independent personal tool, not affiliated with Coursera. Use it only for content you are authorized to access, in line with Coursera's terms and applicable law.
+> Independent personal tool, not affiliated with Coursera. Use it only for content you are authorized to access,
+> in line with Coursera's terms and applicable law. It does not bypass sign-in, enrollment, paywalls or DRM.
 
-## Status
-
-**Rebuild in progress on branch `rebuild/fastapi`.** The current app is a Streamlit UI with known issues (see `docs/audit/AUDIT_REPORT.md`). A FastAPI + plain HTML/JS app is being built milestone by milestone; see `CLAUDE.md` for the order and `.taskmaster/docs/prd.md` for the goals. Modules under `coursera_app/` that raise `NotImplementedError` belong to the new app and are not used yet.
-
-## What the current app does
-
-- **Connect from Browser:** reads your Coursera cookies (all `coursera.org` cookies, including `CAUTH`) from Firefox, Edge or Brave and keeps them in memory for the session.
-- **Manual CAUTH fallback:** paste a `CAUTH` value if browser reading fails.
-- **Disconnect:** clears the in-memory session.
-- **Course dropdown:** lists your enrolled courses.
-- **Content-type checkboxes:** videos, subtitles, PDFs, assignments/HTML, supplementary files, with Select All.
-- **Download:** crawls the course with `dl_coursera` and downloads matching files into the download folder, with a status box showing how many resources were found and processed.
-
-Not yet available: per-file progress, cancel, retry, a log viewer, download history. These come with the new app.
-
-Known issues (fixed in milestone M1): repeat downloads of the same course can ignore a new selection (audit C-1), failed files are not reported (H-1), and Streamlit listens on all network interfaces unless started as shown below (H-2).
+**Status:** ready for hands-on testing. It has been tested against a local fake of Coursera, **not yet against
+the real site or with a real account**. See [Manual testing](docs/MANUAL_TESTING.md).
 
 ## Requirements
 
-- Windows 10/11
-- Python 3.11 or 3.12
-- Git
+- Windows 10 or 11
+- [Python 3.12 or 3.11](https://www.python.org/downloads/) (3.13 and later are not supported yet)
+- Git, and an internet connection for the first start
 
-## Setup
+## Install and start
 
 ```powershell
 git clone https://github.com/jenozu/coursera-dl.git
 cd coursera-dl
-py -3.12 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-.\scripts\setup.ps1
+.\start.cmd
 ```
 
-If the venv already existed (for example an older Python 3.11 one), its bundled `setuptools` may have known advisories. Upgrade it once with `python -m pip install --upgrade "setuptools>=84.1.0"`, or delete `.venv` and create it again.
+Or double-click `start.cmd` in the folder. The first start creates a private environment in `.venv` and installs
+the app, which takes a few minutes. Your browser then opens the app.
 
-`setup.ps1` installs `requirements-dev.txt` (app dependencies plus test tools). `pip install -r requirements.txt` alone is enough to run the app; if a dependency is missing the app says so on startup.
+Keep the black window open while you use it. Close the app with `Ctrl+C` in that window. Each start makes a new
+private link, printed in the window; open that link if the browser did not. A bookmark of an old link will not work.
 
-Optional: `Copy-Item .env.example .env` and set `COURSERA_DOWNLOAD_DIR` (default `downloads`).
+## Use
 
-## Run
+1. **Connect.** Sign in to coursera.org in Firefox, Edge or Brave, then open **Connection** and pick that browser.
+   If that fails, paste the `CAUTH` cookie value there (steps are on the screen).
+2. **Add courses.** Pick an enrolled course, or paste its address. Tick the kinds of file you want and press
+   **Download**, or choose individual files.
+3. **Downloads** shows progress, with pause, resume and cancel. **History** has retry. **Library** lists what is
+   on disk, opens folders and fetches new or missing files.
+4. **Settings** changes the download folder (default: `downloads` inside the app folder).
 
-Sign in to `coursera.org` in Firefox, Edge or Brave first, then:
+## Try it without an account
 
 ```powershell
-streamlit run app.py
+.\start.cmd                                     # once, to install; then close it
+.\.venv\Scripts\python.exe scripts\demo.py
 ```
 
-Run it from the repo root: `.streamlit/config.toml` sets `address = "127.0.0.1"` and turns off usage statistics, so the log shows only `http://127.0.0.1:8501` and no Network URL.
+Demo mode runs the real app against a pretend Coursera on your computer. To connect, open **Connection**, choose
+"paste the CAUTH value" and type `demo`. Its files go to `demo-data`, which you can delete afterwards.
 
-Open the URL Streamlit prints (normally `http://localhost:8501`), choose your browser in the sidebar and click **Connect from Browser**. Edge and Brave may need PowerShell run as Administrator.
+## Troubleshooting
 
-## File categories
-
-Files are sorted by extension only:
-
-| Category | Extensions |
+| Problem | What to do |
 |---|---|
-| Videos | `.mp4` `.webm` |
-| Subtitles | `.srt` `.vtt` |
-| PDFs | `.pdf` |
-| Assignments/HTML (readings) | `.html` `.htm` |
-| Notebooks | `.ipynb` (the current engine does not list notebook items) |
-| Supplementary | everything else, including files with no extension |
+| "Python 3.12 or 3.11 was not found" | Install one from python.org, then run `start.cmd` again |
+| "Another copy of the app is already using this database" | The app is already running; use its window |
+| Edge or Brave cannot be read | Current versions usually encrypt cookies for the browser only, and the app does not bypass that: use Firefox or paste `CAUTH`. Chrome is not supported |
+| Connecting fails | The launcher window and `data\logs\app.log` say why. `.venv\Scripts\python.exe -m coursera_app.browser_auth` tests browser reading without contacting Coursera |
+| "Session expired" | Sign in at coursera.org again, then reconnect. Paused downloads continue |
+| Path too long, or storage errors | Choose a shorter download folder in Settings |
+| Anything else | See the **Activity** screen and `data\logs\app.log` |
 
-Generated reading pages and their formula resources are written only when readings, or everything, are selected.
-
-Only one download of a course runs at a time; a second one waits for the first. Existing files that could not be checked against the server are kept and listed as unverified.
-
-The download folder is meant for your own user account. Folders that other, untrusted users can write to are not supported.
-
-## Tests
-
-```powershell
-.\scripts\dev.ps1          # ruff + pytest
-```
-
-Tests never contact Coursera; they use a local fake server (`tests/fake_coursera.py`) and fixtures in `tests/fixtures/`. Skipped tests are acceptance criteria for the rebuild and are enabled as each milestone lands.
-
-## Project structure
-
-```text
-app.py                        Streamlit app (current, removed in M7)
-run.py, scripts/run.ps1       launcher for the new app (from M5)
-coursera_app/
-  auth.py                     legacy app's connect + course listing (memberships endpoint)
-  browser_auth.py             browser cookie reading (rookiepy)
-  config.py                   download-folder setting
-  download_engine.py          dl_coursera adapter used by app.py
-  errors.py                   typed errors (new app)
-  main.py, api/, services/,   new FastAPI app (stubs)
-  engine.py, downloader.py,
-  jobs.py, db.py, schema.sql,
-  settings.py, security.py,
-  logging_setup.py, web/
-tests/                        unit/, integration/, api/, fake server, fixtures
-docs/audit/                   audit, architecture, roadmap
-docs/LIVE_CHECKLIST.md        manual Windows checks
-```
+To update: `git pull`, then `start.cmd` (it reinstalls only if the requirements changed). To remove the app, delete
+its folder (move your downloads out first).
 
 ## Security
 
 - Your Coursera password is never asked for or stored.
-- Cookies stay in memory; the download step writes them to a temporary file that is deleted when the download ends.
-- Never commit `.env`, cookie or session files, `CAUTH` values or downloaded course content.
+- Cookies are kept in memory and are not written to the database or logs. While a course is being read they are
+  in a private temporary file, which is deleted afterwards.
+- The server listens on `127.0.0.1` only, and its API needs the private link's token.
+- Do not share `CAUTH` values, or commit cookie files or downloaded course content.
+
+## Known limitations
+
+- Not yet verified with real Coursera: sign-in, browser cookie reading, the course list and real downloads.
+- Quizzes, assignments submission and notebooks listed only as notebook items are not downloaded.
+- No choice of video resolution or subtitle language.
+- One course downloads at a time.
+
+## Old Streamlit app
+
+Still included until the new app has been proven in use:
+`.\.venv\Scripts\python.exe -m streamlit run app.py --server.address 127.0.0.1`
+
+## Development
+
+```powershell
+.\scripts\setup.ps1     # app and test tools
+.\scripts\dev.ps1       # ruff + pytest
+```
+
+Tests never contact Coursera. See [Architecture](docs/ARCHITECTURE.md) and [Progress](docs/PROGRESS.md).

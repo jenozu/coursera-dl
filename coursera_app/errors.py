@@ -93,6 +93,18 @@ class Cancelled(AppError):
     hint = "Start the download again when you are ready."
 
 
+class CourseBusy(AppError):
+    code = "course_busy"
+    status = 409
+    hint = "It starts by itself when the other download of this course has finished."
+
+
+class BrowserCookies(AppError):
+    code = "browser_cookies"
+    status = 400
+    hint = "Sign in to coursera.org in that browser and close it, or paste the CAUTH value."
+
+
 class SettingsError(AppError):
     code = "invalid_settings"
     status = 422

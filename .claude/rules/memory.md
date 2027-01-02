@@ -19,12 +19,11 @@ Never update it per task.
 ---
 
 ## Now (overwrite each time, max 6 lines)
-- M4 implemented on phase-4, NOT accepted or ticked: awaiting independent verification (docs/reports/M4_IMPLEMENTATION.md).
-- Owner must accept Pillow CVE-2026-137940 again in writing (task 48 stays open); recheck at 39.1 (release).
-- M3 accepted 2026-12-30 (PR #6). M5 not begun; do not start it before M4 is accepted.
-- M5 is not accepted until tasks 42 (no-lock filesystems) and 43 (crawl deadline) are done (gate 45).
-- M5 must build the queue with JobManager.for_session(store) (reconnect resumes paused jobs).
-- Manual checks NOT YET PERFORMED: 4 M1 + 2 M2 + 3 M3 (.taskmaster/docs/manual-checks.md).
+- M4 merged (PR #8). M5, M6 and the M7 launcher/docs are on app-completion; PR to rebuild/fastapi: do NOT merge without the owner.
+- Next: owner tests with docs/MANUAL_TESTING.md; then task 31 (remove Streamlit) and M8.
+- Nothing has run against live Coursera. All manual checks NOT YET PERFORMED (manual-checks.md, MANUAL_TESTING.md).
+- Pillow CVE-2026-137940 accepted for development only; recheck at release (39.1).
+- Status page: docs/PROGRESS.md.
 
 ## Facts (stable, max 15 lines)
 - Dev machine: Windows 11, PowerShell + Git Bash, Python 3.12 venv at .venv (fine since M2 removed coursera-dl).
@@ -42,6 +41,7 @@ Never update it per task.
   haiku → sonnet → opus. Manual checks batched per phase.
 
 ## Learned / gotchas (max 15 lines, newest first)
+- Sign-in (2027-01-01): rookiepy ignored Firefox's WAL and other profiles (now firefox_cookies.py). Never call it for an App-Bound or running Edge/Brave: it bypasses ABE as admin and force-closes browsers. Diagnose: `python -m coursera_app.browser_auth`.
 - dl_coursera probes a fixed course to test sign-in and makes that probe session first; engine._EngineSession redirects it.
 - merge_gate.py squashes and deletes the head branch; the owner wants regular merges and branches kept: open the PR and stop.
 - Engine writes scratch trees deeper than MAX_PATH: tmpstore.long_path. CI Windows has long paths on, so it proves little.
@@ -49,7 +49,8 @@ Never update it per task.
 - engine.py is the only dl_coursera importer (test enforces it); legacy download_engine delegates to it.
 - Cookie file: tmpstore.py + winsec.py (Windows ACL, only CI can test it); engine loader drops blank/0 expiry.
 - pytest default tmp (AppData\Temp\pytest-of-andel) is access-denied here; pytest.ini now sets --basetemp=.pytest_tmp.
-- scripts/run.ps1 starts legacy Streamlit until M5; coursera_app/download_engine.py is ruff-excluded (legacy).
+- scripts/run.ps1 and start.cmd start the new app; scripts/demo.py runs it against the fake server.
+- Legacy Streamlit: streamlit run app.py; coursera_app/download_engine.py is ruff-excluded.
 
 ## Model routing record (update counts at each close-out)
 | Tier | Done first try | Escalated up | Notes |

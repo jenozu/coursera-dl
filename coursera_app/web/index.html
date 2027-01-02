@@ -4,13 +4,189 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Coursera Downloader</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="app.css">
 </head>
 <body>
-  <!-- roadmap 5.4. Sections: header (auth status), add course, downloads (active/queued/history),
-       log, settings. No framework, no build step, no external requests. -->
-  <header><h1>Coursera Downloader</h1></header>
-  <main><p>UI not built yet.</p></main>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="topbar">
+    <div class="brand">
+      <img src="icon.svg" alt="" width="28" height="28">
+      <h1>Coursera Downloader</h1>
+    </div>
+    <button type="button" id="connection" class="pill" data-view="connection">Loading…</button>
+  </header>
+
+  <div class="layout">
+    <nav class="tabs" aria-label="Sections">
+      <button type="button" data-view="dashboard">Downloads <span id="count-active" class="count" hidden></span></button>
+      <button type="button" data-view="courses">Add courses</button>
+      <button type="button" data-view="library">Library</button>
+      <button type="button" data-view="history">History</button>
+      <button type="button" data-view="settings">Settings</button>
+      <button type="button" data-view="activity">Activity</button>
+      <button type="button" data-view="connection">Connection</button>
+    </nav>
+
+    <main id="main" tabindex="-1">
+      <div id="banner" class="banner" role="status" hidden></div>
+
+      <section id="view-dashboard" class="view" aria-labelledby="h-dashboard" hidden>
+        <div class="view-head">
+          <h2 id="h-dashboard">Downloads</h2>
+          <button type="button" class="primary" data-view="courses">Add a course</button>
+        </div>
+        <dl class="stats">
+          <div><dt>Running</dt><dd id="stat-running">0</dd></div>
+          <div><dt>Waiting</dt><dd id="stat-waiting">0</dd></div>
+          <div><dt>Paused</dt><dd id="stat-paused">0</dd></div>
+          <div><dt>Completed</dt><dd id="stat-done">0</dd></div>
+        </dl>
+        <div id="active" class="cards"></div>
+        <p id="active-empty" class="empty">Nothing is downloading. Add a course to start.</p>
+      </section>
+
+      <section id="view-courses" class="view" aria-labelledby="h-courses" hidden>
+        <div class="view-head">
+          <h2 id="h-courses">Add courses</h2>
+          <button type="button" id="courses-refresh">Refresh list</button>
+        </div>
+        <p id="courses-locked" class="empty">Connect to Coursera to see your courses.
+          <button type="button" class="link" data-view="connection">Connect</button></p>
+        <div id="courses-body" hidden>
+          <form id="address-form" class="row">
+            <label class="grow">Course address or slug
+              <input id="address" type="text" autocomplete="off" placeholder="https://www.coursera.org/learn/…">
+            </label>
+            <button type="submit">Choose</button>
+          </form>
+          <div id="chosen" class="panel" hidden>
+            <h3 id="chosen-title" tabindex="-1"></h3>
+            <fieldset>
+              <legend>What to download</legend>
+              <div id="chosen-types" class="checks"></div>
+            </fieldset>
+            <div class="row">
+              <button type="button" id="download-all" class="primary">Download</button>
+              <button type="button" id="pick-files">Choose individual files…</button>
+              <button type="button" id="chosen-close" class="link">Close</button>
+            </div>
+            <div id="picker" hidden>
+              <div class="row">
+                <button type="button" id="pick-all">Select all</button>
+                <button type="button" id="pick-none">Select none</button>
+                <span id="pick-count" class="muted" aria-live="polite"></span>
+              </div>
+              <div id="pick-list" class="picker"></div>
+              <button type="button" id="download-picked" class="primary">Download selected</button>
+            </div>
+          </div>
+          <label>Search your courses
+            <input id="course-search" type="search" autocomplete="off">
+          </label>
+          <ul id="course-list" class="list"></ul>
+          <p id="course-empty" class="empty" hidden></p>
+        </div>
+      </section>
+
+      <section id="view-library" class="view" aria-labelledby="h-library" hidden>
+        <div class="view-head">
+          <h2 id="h-library">Library</h2>
+          <button type="button" id="open-root">Open download folder</button>
+        </div>
+        <p id="library-folder" class="muted"></p>
+        <div id="library" class="cards"></div>
+        <p id="library-empty" class="empty" hidden>No downloaded courses in this folder yet.</p>
+      </section>
+
+      <section id="view-history" class="view" aria-labelledby="h-history" hidden>
+        <div class="view-head"><h2 id="h-history">History</h2></div>
+        <div id="history" class="cards"></div>
+        <p id="history-empty" class="empty">Finished downloads appear here.</p>
+      </section>
+
+      <section id="view-settings" class="view" aria-labelledby="h-settings" hidden>
+        <div class="view-head"><h2 id="h-settings">Settings</h2></div>
+        <form id="settings-form" class="panel">
+          <label>Download folder
+            <input id="set-folder" type="text" autocomplete="off" spellcheck="false">
+          </label>
+          <p id="set-folder-note" class="muted"></p>
+          <fieldset>
+            <legend>Ticked by default when adding a course</legend>
+            <div id="set-types" class="checks"></div>
+          </fieldset>
+          <label>Stop reading a course after (minutes)
+            <input id="set-timeout" type="number" min="1" max="240" required>
+          </label>
+          <button type="submit" class="primary">Save settings</button>
+        </form>
+      </section>
+
+      <section id="view-activity" class="view" aria-labelledby="h-activity" hidden>
+        <div class="view-head">
+          <h2 id="h-activity">Activity</h2>
+          <label class="inline">Show
+            <select id="log-level">
+              <option value="">Everything</option>
+              <option value="error">Errors only</option>
+            </select>
+          </label>
+        </div>
+        <ul id="log" class="log"></ul>
+        <p id="log-empty" class="empty">No activity yet.</p>
+      </section>
+
+      <section id="view-connection" class="view" aria-labelledby="h-connection" hidden>
+        <div class="view-head"><h2 id="h-connection">Connection</h2></div>
+        <div class="panel">
+          <p id="connection-text"></p>
+          <div class="row">
+            <button type="button" id="check">Check now</button>
+            <button type="button" id="disconnect">Disconnect</button>
+          </div>
+        </div>
+        <p id="connect-error" class="banner" role="alert" hidden></p>
+        <form id="browser-form" class="panel">
+          <h3>Use your browser sign-in</h3>
+          <p>Sign in at coursera.org in the browser first. Only your Coursera cookies are read,
+            they stay in memory, and they are forgotten when the app closes.</p>
+          <div class="row">
+            <label>Browser
+              <select id="browser">
+                <option value="firefox">Firefox</option>
+                <option value="edge">Edge</option>
+                <option value="brave">Brave</option>
+              </select>
+            </label>
+            <button type="submit" class="primary">Connect</button>
+          </div>
+          <p class="muted">Firefox works best. Current Edge and Brave usually encrypt their cookies
+            so that other programs cannot read them; paste the CAUTH value then. Chrome is not
+            supported.</p>
+        </form>
+        <details class="panel">
+          <summary>If that does not work: paste the CAUTH value</summary>
+          <form id="cauth-form">
+            <ol>
+              <li>Sign in at coursera.org, then press F12.</li>
+              <li>Open <b>Storage</b> (Firefox) or <b>Application</b> (Edge, Brave), then <b>Cookies</b>.</li>
+              <li>Copy the value of the cookie named <b>CAUTH</b> and paste it here.</li>
+            </ol>
+            <p class="muted">Treat it like a password: anyone who has it can use your account. It is
+              kept in memory only.</p>
+            <label>CAUTH value
+              <input id="cauth" type="password" autocomplete="off" spellcheck="false">
+            </label>
+            <button type="submit">Connect</button>
+          </form>
+        </details>
+      </section>
+    </main>
+  </div>
+
+  <div id="toasts" class="toasts" aria-live="assertive"></div>
   <script src="app.js"></script>
 </body>
 </html>

@@ -23,3 +23,34 @@ jobs:
       - run: python -m pytest -q
       - run: python -m pip_audit
         continue-on-error: true
+
+  launcher:
+    # Runs start.cmd the way a new user would: fresh environment, runtime requirements only.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Start the app with start.cmd and check what it serves
+        shell: pwsh
+        run: |
+          $app = Start-Process cmd.exe -PassThru -NoNewWindow -ArgumentList '/c', 'start.cmd --no-browser < NUL > launcher.log 2>&1'
+          try {
+            $base = 'http://127.0.0.1:8765'
+            $page = $null
+            foreach ($i in 1..180) {
+              Start-Sleep 2
+              if ($app.HasExited) { throw 'the launcher stopped early' }
+              try { $page = Invoke-WebRequest "$base/" -UseBasicParsing; break } catch {}
+            }
+            if (-not $page) { throw 'the app did not start in time' }
+            if ($page.Content -notmatch 'Coursera Downloader') { throw 'unexpected page' }
+            $script = Invoke-WebRequest "$base/app.js" -UseBasicParsing
+            if ($script.Headers['Content-Type'] -notmatch 'javascript') { throw 'app.js has the wrong type' }
+            $api = Invoke-WebRequest "$base/api/auth/status" -UseBasicParsing -SkipHttpErrorCheck
+            if ($api.StatusCode -ne 401) { throw "the API answered $($api.StatusCode) without a token" }
+          } finally {
+            taskkill /T /F /PID $app.Id | Out-Null
+            Get-Content launcher.log -ErrorAction SilentlyContinue | Where-Object { $_ -notmatch 'token=' }
+          }

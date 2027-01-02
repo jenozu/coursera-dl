@@ -8,6 +8,7 @@ the file is stale. The operating system drops the lock if the owner crashes.
 from __future__ import annotations
 
 import contextlib
+import errno
 import logging
 import os
 import shutil
@@ -53,7 +54,14 @@ def default_dir(os_name: str | None = None, env: Mapping[str, str] | None = None
     return os.path.join(base, "coursera-downloader", "tmp")
 
 
+# What "another holder has the lock" looks like. Anything else means locking does not work here.
+_BUSY_ERRNOS = frozenset(
+    {errno.EACCES, errno.EDEADLOCK} if os.name == "nt" else {errno.EWOULDBLOCK, errno.EAGAIN}
+)
+
+
 def _try_lock(fd: int) -> bool:
+    """True if locked, False if someone else holds it; any other failure raises OSError."""
     try:
         if os.name == "nt":
             import msvcrt
@@ -63,9 +71,20 @@ def _try_lock(fd: int) -> bool:
             import fcntl
 
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError:
-        return False
+    except OSError as exc:
+        if exc.errno in _BUSY_ERRNOS:
+            return False
+        raise
     return True
+
+
+def _lock_new(fd: int, directory: str) -> None:
+    try:
+        locked = _try_lock(fd)
+    except OSError as exc:
+        raise StorageError(f"File locking does not work in {directory}.") from exc
+    if not locked:
+        raise StorageError("Could not lock a temporary file.")
 
 
 def _private_dir(directory: str) -> None:
@@ -89,8 +108,7 @@ def create(text: str, directory: str) -> str:
     lock_fd, lock = tempfile.mkstemp(prefix=PREFIX, suffix=LOCK_SUFFIX, dir=directory)
     path = lock.removesuffix(LOCK_SUFFIX) + SUFFIX
     try:
-        if not _try_lock(lock_fd):
-            raise StorageError("Could not lock a temporary file.")
+        _lock_new(lock_fd, directory)
         _held[path] = lock_fd
         if os.name == "nt":
             fd = winsec.create_private_file(path)  # verified before anything is written
@@ -151,8 +169,11 @@ def _claim(lock: str) -> tuple[bool, int | None]:
         return True, None
     except OSError:
         return False, None
-    if _try_lock(fd):
-        return True, fd
+    try:
+        if _try_lock(fd):
+            return True, fd
+    except OSError:
+        pass  # cannot tell whether it is held: leave the file alone
     os.close(fd)
     return False, None
 
@@ -179,8 +200,7 @@ def staging(directory: str):
     lock_fd, lock = tempfile.mkstemp(prefix=PREFIX, suffix=LOCK_SUFFIX, dir=directory)
     path = lock.removesuffix(LOCK_SUFFIX) + STAGE_SUFFIX
     try:
-        if not _try_lock(lock_fd):
-            raise StorageError("Could not lock a temporary file.")
+        _lock_new(lock_fd, directory)
         os.mkdir(path)  # inside the owner-only parent; Windows children inherit its access list
         yield long_path(path)
     finally:

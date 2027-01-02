@@ -16,8 +16,9 @@ feature is verified in the app the user runs.
   merge (2026-12-29). Two eyes-on checks deferred, not yet performed: `.taskmaster/docs/manual-checks.md`.
 - [x] M3 Download engine (roadmap 4.1, 4.3–4.5, 2.5; tasks 14–20) — merged via PR #6 (2026-12-30, `963f6ad`); accepted after
   independent verification (`c82450a`). Three eyes-on checks not yet performed. Record: `docs/reports/M3_ACCEPTANCE.md`.
-- [ ] M4 Auth hardening · [ ] M5 API · [ ] M6 Web UI
-- [ ] M7 Cutover and docs · [ ] M8 Live verification and release
+- [x] M4 Auth hardening — PR #8, merged 2026-12-30 (`dc5bb43`)
+- [x] M5 API · [x] M6 Web UI — built on `app-completion`, awaiting the owner's testing and merge approval
+- [ ] M7 Cutover and docs (launcher and docs built; legacy removal waits for owner testing) · [ ] M8 Live verification and release
 
 M1 changed the legacy app's download path (own download loop with per-item outcomes, slug and path checks,
 localhost-only Streamlit); none of the unticked feature boxes below became verified by it.

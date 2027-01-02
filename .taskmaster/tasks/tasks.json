@@ -485,7 +485,7 @@
       {
         "title": "FastAPI shell and security middleware (roadmap 5.1)",
         "description": "create_app(); Host allowlist, per-launch token, Origin check, no CORS, CSP and nosniff; run.py binds 127.0.0.1 and opens the browser with the token.",
-        "status": "pending",
+        "status": "done",
         "priority": "high",
         "dependencies": [
           24
@@ -501,7 +501,7 @@
       {
         "title": "Auth and course routes (roadmap 5.2)",
         "description": "GET /api/auth/status, POST /api/auth/connect, /disconnect, GET /api/courses with typed error bodies; no cookie values in responses.",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           25
@@ -517,7 +517,7 @@
       {
         "title": "Download and settings routes plus SSE (roadmap 5.3)",
         "description": "POST/GET /api/downloads, cancel, retry, GET/PUT /api/settings, GET /api/events snapshot then deltas; invalid slug returns invalid_slug.",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           25
@@ -532,7 +532,7 @@
       {
         "title": "Phase 5 gate: ruff and pytest pass",
         "description": "Free script gate before the phase PR.",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           25,
@@ -565,12 +565,12 @@
       {
         "title": "Static single-page UI (roadmap 5.4)",
         "description": "Header auth status, Add Course, Downloads (active/queued/history), Log panel, Settings; plain HTML/CSS/JS, no CDN, 360 px to desktop, keyboard accessible, SSE progress.",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           28
         ],
-        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. Files: coursera_app/web/*.",
+        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. Files: coursera_app/web/*.\n\n[2026-12-30T15:22:36-05:00] UI walked in Chrome on Linux against the fake server (connect, list, pick files, pause/resume, fail, history, library, settings, activity, 360px and 1280px, dark): no external requests or console errors. Lighthouse not run; screen reader not tried.",
         "testStrategy": "See subtasks; manual checklist in .taskmaster/docs/manual-checks.md",
         "complexity": 7,
         "phase": 6,
@@ -579,7 +579,7 @@
           {
             "title": "Page shell, auth status header, add-course panel and course list",
             "description": "Loads with no external requests; connect and list work against the fake server.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "details": "",
             "testStrategy": "Manual check against the fake server (run app via devserver).",
@@ -589,7 +589,7 @@
           {
             "title": "Downloads list with SSE progress, cancel and retry, history and log panel",
             "description": "Progress updates live; cancel and retry work.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "details": "",
             "testStrategy": "Manual check against the fake server (run app via devserver).",
@@ -599,7 +599,7 @@
           {
             "title": "Settings panel, responsive layout (360 px), keyboard and accessibility pass",
             "description": "Usable at 360 px and 1280 px; tab order and labels correct.",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "details": "",
             "testStrategy": "Manual check against the fake server (run app via devserver).",
@@ -611,7 +611,7 @@
       {
         "title": "Phase 6 gate: ruff and pytest pass",
         "description": "Free script gate before the phase PR.",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           29
@@ -647,7 +647,7 @@
         "dependencies": [
           30
         ],
-        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. Grep for streamlit and coursera imports afterwards.",
+        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. Grep for streamlit and coursera imports afterwards.\n\n[2026-12-30T15:22:36-05:00] Deliberately not done: owner asked to preserve the legacy app until the replacement is functional. Do after the owner has tested the new app.",
         "testStrategy": ".venv/Scripts/python.exe -m pytest -q tests; grep -ri streamlit requirements.txt coursera_app run.py returns nothing",
         "complexity": 3,
         "review": true,
@@ -663,7 +663,7 @@
         "dependencies": [
           31
         ],
-        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. .github/workflows/ci.yml. Each audit finding (C-1, H-1, M-6, M-2) has a regression test.",
+        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. .github/workflows/ci.yml. Each audit finding (C-1, H-1, M-6, M-2) has a regression test.\n\n[2026-12-30T15:22:36-05:00] Coverage 90% (pytest --cov=coursera_app, Linux, 2026-12-30); CI matrix green required at PR. Open only because it depends on 31.",
         "testStrategy": ".venv/Scripts/python.exe -m pytest -q --cov=coursera_app",
         "complexity": 3,
         "phase": 7,
@@ -678,7 +678,7 @@
         "dependencies": [
           32
         ],
-        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. ",
+        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first.\n\n[2026-12-30T15:22:36-05:00] tests/unit/test_engine_contract.py added; scripts/check_engine.py passes. Open only because of the dependency chain on 31.",
         "testStrategy": ".venv/Scripts/python.exe scripts/check_engine.py",
         "complexity": 3,
         "phase": 7,
@@ -693,7 +693,7 @@
         "dependencies": [
           31
         ],
-        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first. ",
+        "details": "Roadmap in docs/audit/IMPROVEMENT_ROADMAP.md (grep the id). Un-skip the matching tests in tests/ first.\n\n[2026-12-30T15:22:36-05:00] README, docs/ARCHITECTURE.md, start.cmd written. README Windows commands: start.cmd checked by the CI launcher job; demo and run.py checked on Linux. Open until 31.",
         "testStrategy": "Run every command in the README against the fake setup.",
         "complexity": 3,
         "phase": 7,
@@ -842,7 +842,7 @@
       {
         "title": "M3 residual R1: fail when the filesystem cannot lock (required before M5 acceptance)",
         "description": "The course and file locks treat every OSError as 'another download holds it', so on a filesystem without locking support a download waits forever with no message.",
-        "status": "pending",
+        "status": "done",
         "priority": "high",
         "dependencies": [
           24
@@ -858,7 +858,7 @@
       {
         "title": "M3 residual R2: overall crawl deadline and bounded cancel (required before M5 acceptance)",
         "description": "A server that trickles bytes can hold a crawl request without limit and delay cancel until the reply ends; a download has no total time ceiling.",
-        "status": "pending",
+        "status": "done",
         "priority": "high",
         "dependencies": [
           24
@@ -874,7 +874,7 @@
       {
         "title": "M3 residual R5: check the course path before taking the course lock",
         "description": "JobManager takes the course lock before check_course_path, so a too-deep path on Windows without long paths may report storage_error instead of path_too_long.",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           24
@@ -889,7 +889,7 @@
       {
         "title": "M5 acceptance conditions: R1 and R2 closed",
         "description": "Owner condition (2026-12-30): M5 is not accepted until the lock-support fix (task 42) and the crawl deadline (task 43) are done.",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           28,
@@ -922,7 +922,7 @@
       {
         "title": "M3 residual R3: show a waiting state when a course is busy",
         "description": "A job waiting for a busy course shows 'crawling' and holds back jobs for other courses; a second legacy tab waits with no message.",
-        "status": "pending",
+        "status": "done",
         "priority": "medium",
         "dependencies": [
           28
@@ -964,6 +964,19 @@
         "complexity": 2,
         "phase": 4,
         "id": 48,
+        "subtasks": []
+      },
+      {
+        "title": "Pause and resume downloads; choose individual files (owner scope 2026-12-30)",
+        "description": "",
+        "status": "done",
+        "priority": "medium",
+        "dependencies": [],
+        "details": "",
+        "testStrategy": ".venv/Scripts/python.exe -m pytest -q tests/unit/test_m5_reliability.py tests/api",
+        "complexity": 5,
+        "phase": 5,
+        "id": 49,
         "subtasks": []
       }
     ],
@@ -1009,7 +1022,7 @@
         }
       ],
       "created": "2026-11-16",
-      "updated": "2026-12-30T14:52:08-05:00",
+      "updated": "2026-12-30T15:22:36-05:00",
       "goal": "Reliable local download manager (FastAPI + plain HTML/JS, Windows, 127.0.0.1 only) for Coursera material the user's own account is enrolled in.",
       "non_goals": [
         "No bypassing Coursera auth, enrollment, paywalls or DRM",

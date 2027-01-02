@@ -64,9 +64,9 @@ def test_job_moves_queued_crawling_downloading_done(env, monkeypatch):
     seen = []
     move = jobs.JobManager._move
 
-    def spy(self, conn, job_id, to, *args):
+    def spy(self, conn, job_id, to, *args, **kwargs):
         seen.append(to)
-        return move(self, conn, job_id, to, *args)
+        return move(self, conn, job_id, to, *args, **kwargs)
 
     monkeypatch.setattr(jobs.JobManager, "_move", spy)
     m = env.manager()

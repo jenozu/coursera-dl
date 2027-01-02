@@ -24,6 +24,11 @@ class Settings:
     download_dir: str = "downloads"
     default_types: list[str] = field(default_factory=lambda: ["video", "subtitle", "pdf"])
     concurrency: int = 1
+    crawl_timeout_minutes: int = 15  # reading one course's structure
+
+
+def _valid_timeout(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= 240
 
 
 def load_settings(path: Path | None = None, env: Mapping[str, str] | None = None) -> Settings:
@@ -46,6 +51,8 @@ def load_settings(path: Path | None = None, env: Mapping[str, str] | None = None
             settings.default_types = [t for t in types if t in KNOWN_TYPES]
         if isinstance(data.get("concurrency"), int) and data["concurrency"] >= 1:
             settings.concurrency = data["concurrency"]
+        if _valid_timeout(data.get("crawl_timeout_minutes")):
+            settings.crawl_timeout_minutes = data["crawl_timeout_minutes"]
     override = (env.get(ENV_DOWNLOAD_DIR) or "").strip()
     if override:
         settings.download_dir = override
@@ -73,6 +80,17 @@ def save_settings(settings: Settings, path: Path | None = None) -> None:
     unknown = set(settings.default_types) - KNOWN_TYPES
     if unknown:
         raise SettingsError(f"Unknown content types: {', '.join(sorted(unknown))}")
+    if not _valid_timeout(settings.crawl_timeout_minutes):
+        raise SettingsError("The course reading limit must be 1 to 240 minutes.")
+    try:
+        _write(settings, path)
+    except OSError as exc:
+        raise SettingsError(
+            "The settings could not be saved.", hint="Check that the data folder is writable."
+        ) from exc
+
+
+def _write(settings: Settings, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(prefix=".settings_", suffix=".json", dir=path.parent)
     try:

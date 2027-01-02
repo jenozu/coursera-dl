@@ -12,7 +12,7 @@ Source of findings: `docs/audit/AUDIT_REPORT.md` (IDs C-1, H-1 …). Design: `do
 - No paid APIs, subscriptions, CDNs, analytics or telemetry.
 - No front-end framework or build step (no React/Vue/npm toolchain), no Celery/Redis/queues, no ORM.
 - No desktop-app shell (Electron/Tauri/Qt) in v1.
-- No scheduling, notifications, themes, drag-reorder, pause (cancel + resume covers it).
+- No scheduling, notifications, themes, drag-reorder. (Pause was removed from this list on 2026-12-30: owner request.)
 - No quizzes/notebooks/graded-assignment downloads unless the engine already supports them.
 - No Chrome support in v1 (Firefox, Edge, Brave only), no macOS/Linux packaging (code stays portable, only Windows is verified).
 
@@ -116,6 +116,8 @@ No cycles; `services/` never imports FastAPI or Streamlit.
 - Windows path length (260): downloader must shorten names.
 
 ## Decision log
+- 2026-12-30: (owner) Consolidated completion: M4 corrections, then M5-M7 on one branch and one PR into rebuild/fastapi, not merged without approval. Adds pause/resume (was a non-goal) and choosing individual files. Legacy app kept until the new one is proven, so task 31 waits.
+- 2026-12-30: (owner) Pillow CVE-2026-137940 conditionally accepted for continued development; keep tracked, reassess before the final release.
 - 2026-12-30: (owner) M3 accepted after independent verification; PR #6 merged into rebuild/fastapi as 963f6ad.
 - 2026-12-30: (owner) Pillow CVE-2026-137940 accepted for continued development only; reassess before closing M4 and before the final release. Not suppressed.
 - 2026-12-30: (owner) Unsupported filesystem locking (R1) and an overall crawl deadline (R2) are required corrections before M5 acceptance.

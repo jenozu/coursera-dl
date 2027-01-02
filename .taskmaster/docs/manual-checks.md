@@ -12,18 +12,21 @@ with numbered steps and the expected result.
 
 ## Eyes-on
 
+Since M7, `scripts\run.ps1` starts the new app; steps below that name the legacy app use the Streamlit command.
+The practical checklist for the new app is `docs/MANUAL_TESTING.md`.
+
 Status of every item below: NOT YET PERFORMED. Deferred from M1 on 2026-12-29 so M1 could merge; none blocks M2.
 
 ### Task 3 - Streamlit outcome summary, failure path (2026-12-29)
 Roadmap 1.2. Verified by reading app.py only; no AppTest was run.
-1. Start the legacy app (`.\scripts\run.ps1`) with a working legacy setup (see the Python check below).
+1. Start the legacy app (`streamlit run app.py --server.address 127.0.0.1`) with a working legacy setup (see the Python check below).
 2. Download a selection where at least one item fails (any item that returns an HTTP error is enough).
 Expected: status shows "Download finished with errors", a warning reads "Downloaded X, skipped Y, failed Z",
 and each failed file is listed with its reason. A run with no failures shows a green success message.
 
 ### Task 4 - Streamlit not reachable from the LAN (2026-12-29)
 Roadmap 1.3. Recorded once in the task 4 log on 2026-11-16; repeat after the merge.
-1. `.\scripts\run.ps1`; read the startup log.
+1. `streamlit run app.py --server.address 127.0.0.1`; read the startup log.
 2. From another device on the LAN, open http://<this PC's LAN IP>:8501.
 Expected: log shows only 127.0.0.1/localhost (no "Network URL"); the LAN request is refused.
 
@@ -41,7 +44,7 @@ until task 8 removes coursera-dl, not an M1 failure. Note the result here.
 ### M2 - Legacy app course listing via the memberships endpoint (2026-12-29)
 Task 8 replaced coursera-dl with one call to api.coursera.org/api/memberships.v1. Tested only against the
 local fake server and mocks; the real reply shape is unverified. Status: NOT YET PERFORMED.
-1. On Windows, `.\scripts\setup.ps1` in the existing venv (it no longer installs coursera-dl), then `.\scripts\run.ps1`.
+1. On Windows, `.\scripts\setup.ps1` in the existing venv (it no longer installs coursera-dl), then `streamlit run app.py --server.address 127.0.0.1`.
 2. Connect from your browser (or manual CAUTH) with your own account.
 Expected: your enrolled courses appear in the course list. If the list is empty or an error mentions
 "unexpected shape", send back the error text only (never the CAUTH value).

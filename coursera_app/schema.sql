@@ -10,7 +10,9 @@ CREATE TABLE IF NOT EXISTS jobs (
     started_at  TEXT,
     finished_at TEXT,
     error_code  TEXT,
-    error_msg   TEXT
+    error_msg   TEXT,
+    -- chosen files as a JSON list of items.url_hash values; NULL means every file of the types
+    items_json  TEXT
 );
 
 -- No URL column: signed addresses are never stored. url_hash is a secret-free identifier.
