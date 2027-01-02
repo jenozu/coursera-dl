@@ -199,6 +199,7 @@ function renderAuth() {
       text = "Coursera could not be reached to check your sign-in. Use Check now to try again.";
     }
   }
+  if (auth.state === "connected" && auth.last_check === "valid") connectError();
   pill.textContent = label;
   pill.className = `pill ${tone}`;
   $("connection-text").textContent = text;
@@ -226,19 +227,43 @@ function renderAuth() {
   }
 }
 
+/** The reason for a failed connection, kept on the page after the toast has gone. */
+function connectError(message = "", hint = "") {
+  const el = $("connect-error");
+  el.hidden = !message;
+  el.textContent = [message, hint].filter(Boolean).join(" ");
+}
+
+/** Show why Coursera did not confirm a sign-in. */
+function checkFailed(auth) {
+  const expired = auth.result === "expired";
+  const message = auth.detail?.message ||
+    (expired ? "Coursera did not accept that sign-in." : "Coursera could not be reached.");
+  const hint = auth.detail?.hint || (expired
+    ? "Sign in at coursera.org again, then retry."
+    : "Check your connection, then use Check now.");
+  connectError(message, hint);
+  toast(message, hint);
+}
+
 async function connect(body, button) {
+  connectError();
   await act(button, async () => {
-    const auth = await api("/auth/connect", { method: "POST", body });
+    let auth;
+    try {
+      auth = await api("/auth/connect", { method: "POST", body });
+    } catch (error) {
+      connectError(error.message, error.hint);
+      throw error;
+    }
     state.auth = auth;
     state.coursesLoaded = false;
     renderAuth();
     if (auth.result === "valid") {
       toast("Connected to Coursera.", "", "good");
       show("courses");
-    } else if (auth.result === "expired") {
-      toast("Coursera did not accept that sign-in.", "Sign in at coursera.org again, then retry.");
     } else {
-      toast("Coursera could not be reached.", "Check your connection, then use Check now.");
+      checkFailed(auth);
     }
   });
 }
@@ -736,10 +761,13 @@ function start() {
     if (cauth) connect({ cauth }, event.submitter);
   });
   $("check").addEventListener("click", (e) => act(e.currentTarget, async () => {
+    connectError();
     state.auth = await api("/auth/check", { method: "POST" });
     renderAuth();
+    if (state.auth.result && state.auth.result !== "valid") checkFailed(state.auth);
   }));
   $("disconnect").addEventListener("click", (e) => act(e.currentTarget, async () => {
+    connectError();
     state.auth = await api("/auth/disconnect", { method: "POST" });
     $("chosen").hidden = true;
     renderAuth();

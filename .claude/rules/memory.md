@@ -41,6 +41,7 @@ Never update it per task.
   haiku → sonnet → opus. Manual checks batched per phase.
 
 ## Learned / gotchas (max 15 lines, newest first)
+- Sign-in (2027-01-01): rookiepy ignored Firefox's WAL and other profiles (now firefox_cookies.py). Never call it for an App-Bound or running Edge/Brave: it bypasses ABE as admin and force-closes browsers. Diagnose: `python -m coursera_app.browser_auth`.
 - dl_coursera probes a fixed course to test sign-in and makes that probe session first; engine._EngineSession redirects it.
 - merge_gate.py squashes and deletes the head branch; the owner wants regular merges and branches kept: open the PR and stop.
 - Engine writes scratch trees deeper than MAX_PATH: tmpstore.long_path. CI Windows has long paths on, so it proves little.

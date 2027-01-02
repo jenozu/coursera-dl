@@ -46,15 +46,15 @@ def connect(body: Connect, core: Core) -> dict:
         try:
             result = core.store.connect_from_browser(body.browser)
         except BrowserCookieError as exc:
-            raise BrowserCookies(str(exc)) from exc
-    return {**status_of(core), "result": result}
+            raise BrowserCookies(exc.message, hint=exc.hint or None) from exc
+    return {**status_of(core), "result": result, "detail": core.store.detail}
 
 
 @router.post("/check")
 def check(core: Core) -> dict:
     """Check the sign-in now; a good answer resumes jobs that were paused for it."""
     result = auth_service.check_session(core.store) if core.store.connected() else None
-    return {**status_of(core), "result": result}
+    return {**status_of(core), "result": result, "detail": core.store.detail}
 
 
 @router.post("/disconnect")

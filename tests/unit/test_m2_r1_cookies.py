@@ -142,7 +142,7 @@ def test_redirect_to_other_loopback_host_receives_nothing(loopback_cookies):
 
 def test_browser_reader_drops_lookalike_domains(monkeypatch):
     found = [_cookie(value="EVIL", domain=".evilcoursera.org"), _cookie(value="GOOD")]
-    monkeypatch.setattr(browser_auth.rookiepy, "firefox", lambda domains: found)
+    monkeypatch.setattr(browser_auth.firefox_cookies, "read_cookies", lambda: found)
     assert browser_auth.read_cauth_from_browser("firefox") == "GOOD"
     store = auth_service.SessionStore()
     store.connect_from_browser("firefox")

@@ -142,10 +142,13 @@ def setup_logging(log_dir: str = "data/logs", level: int = logging.INFO) -> logg
 
 
 def add_console_logging(level: int = logging.WARNING) -> logging.Handler:
-    """Warnings and errors on the launcher's window, redacted like the log file."""
+    """Warnings, errors and sign-in steps on the launcher's window, redacted like the file."""
     install_redaction()
     handler = logging.StreamHandler()
-    handler.setLevel(level)
+    handler.setLevel(min(level, logging.INFO))
+    handler.addFilter(
+        lambda record: record.levelno >= level or record.name == "coursera_app.signin"
+    )
     handler.setFormatter(RedactingFormatter(_FORMAT))
     handler.addFilter(RedactingFilter())
     logging.getLogger().addHandler(handler)

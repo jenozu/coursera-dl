@@ -128,9 +128,9 @@ def test_engine_loader_rejects_an_expired_line(tmp_path):
 
 def test_browser_reader_skips_an_expired_cauth(monkeypatch):
     found = [_cookie(value="OLD", expires=1_000_000_000), _cookie(value="NEW")]
-    monkeypatch.setattr(browser_auth.rookiepy, "firefox", lambda domains: found)
+    monkeypatch.setattr(browser_auth.firefox_cookies, "read_cookies", lambda: found)
     assert browser_auth.read_cauth_from_browser("firefox") == "NEW"
-    monkeypatch.setattr(browser_auth.rookiepy, "firefox", lambda domains: found[:1])
+    monkeypatch.setattr(browser_auth.firefox_cookies, "read_cookies", lambda: found[:1])
     with pytest.raises(browser_auth.BrowserCookieError):
         browser_auth.read_cauth_from_browser("firefox")
 

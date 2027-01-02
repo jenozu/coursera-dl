@@ -19,6 +19,7 @@ from coursera_app import netguard, security
 from coursera_app.errors import AppError, AuthExpired, BadResponse, NetworkError, RateLimited
 
 log = logging.getLogger(__name__)
+signin_log = logging.getLogger("coursera_app.signin")
 
 MEMBERSHIPS_URL = (
     "https://api.coursera.org/api/memberships.v1"
@@ -41,6 +42,7 @@ class SessionStore:
         self._cookies: list[dict] = []
         self.source: str = ""
         self.last_check: str | None = None  # 'valid' | 'expired' | 'network_error'
+        self.detail: dict | None = None  # why the last check failed; no cookie values
         self._generation = 0  # which sign-in a check belongs to
         self._lock = threading.Lock()
         self._listeners: list[Callable[[], object]] = []
@@ -68,6 +70,7 @@ class SessionStore:
                   "secure": _SCHEME == "https", "expires": 0}
         if not security.clean_cookie(cookie):
             raise AuthExpired("That CAUTH value contains characters a cookie cannot hold.")
+        signin_log.info("Using a pasted CAUTH value.")
         self._replace([cookie], "manual")
         return check_session(self)
 
@@ -112,6 +115,7 @@ class SessionStore:
         with self._lock:
             self._generation += 1
             self._cookies, self.source, self.last_check = cookies, source, None
+            self.detail = None
 
     def _snapshot(self) -> tuple[int, list[dict]]:
         with self._lock:
@@ -133,7 +137,12 @@ class SessionStore:
                             self.last_check = None  # so that the next valid check tries again
 
 
-def check_cookies(cookies: Sequence[dict], *, url: str | None = None) -> str:
+def check_cookies(
+    cookies: Sequence[dict],
+    *,
+    url: str | None = None,
+    on_error: Callable[[AppError], object] | None = None,
+) -> str:
     """One authenticated request: 'valid', 'expired' or 'network_error' (roadmap 3.1).
 
     Network failures are never 'expired'. Rate limiting and server errors say nothing about
@@ -141,22 +150,40 @@ def check_cookies(cookies: Sequence[dict], *, url: str | None = None) -> str:
     """
     try:
         fetch_course_slugs(cookies, url=url or MEMBERSHIPS_URL)
-    except AuthExpired:
-        return "expired"
     except BadResponse:
+        signin_log.info("Sign-in check: accepted, but the course list was unreadable.")
         return "valid"  # HTTP 200: the sign-in was accepted, only the course list is unreadable
-    except AppError:
-        return "network_error"
+    except AppError as exc:
+        result = "expired" if isinstance(exc, AuthExpired) else "network_error"
+        signin_log.warning("Sign-in check: %s. %s", result, exc.message)
+        if on_error:
+            on_error(exc)
+        return result
+    signin_log.info("Sign-in check: valid.")
     return "valid"
 
 
 def check_session(store: SessionStore, *, url: str | None = None) -> str:
     """Check the store's sign-in now and remember the result."""
     generation, cookies = store._snapshot()
-    result = check_cookies(cookies, url=url)
+    errors: list[AppError] = []
+    result = check_cookies(cookies, url=url, on_error=errors.append)
+    if generation == store.generation():
+        store.detail = (
+            {"message": errors[0].message, "hint": errors[0].hint} if errors else None
+        )
     if not netguard.cancelled():  # an aborted check says nothing
         store._record(result, generation)
     return result
+
+
+def _connection_hint(exc: Exception) -> str:
+    if isinstance(exc, requests.exceptions.SSLError):
+        return ("The secure connection could not be verified. Antivirus HTTPS scanning or a "
+                "proxy can cause this; also check the computer's date and time.")
+    if isinstance(exc, requests.exceptions.ProxyError):
+        return "Check the Windows proxy settings and any HTTPS_PROXY variable."
+    return NetworkError.hint
 
 
 def fetch_courses(
@@ -182,12 +209,22 @@ def fetch_courses(
             )
     except (requests.RequestException, OSError) as exc:
         raise NetworkError(
-            f"Could not reach Coursera ({type(exc).__name__})."
+            f"Could not reach Coursera ({type(exc).__name__}).",
+            hint=_connection_hint(exc),
         ) from exc
     if guard.reason:  # the reply may be cut short
         raise NetworkError("Coursera took too long to reply.")
-    if resp.status_code in (401, 403):
-        raise AuthExpired("Coursera rejected the session.")
+    if resp.status_code == 401:
+        raise AuthExpired(
+            "Coursera rejected the session (HTTP 401).",
+            hint="Sign out of coursera.org, sign in again, then reconnect.",
+        )
+    if resp.status_code == 403:
+        raise AuthExpired(
+            "Coursera rejected the session (HTTP 403).",
+            hint="Sign in at coursera.org again. If the site works in your browser but this "
+            "keeps happening, Coursera is refusing requests from this app.",
+        )
     if resp.status_code == 429:
         raise RateLimited("Coursera is rate limiting requests.")
     if resp.status_code != 200:

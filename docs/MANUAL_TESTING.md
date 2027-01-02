@@ -16,7 +16,7 @@ Start with `.\.venv\Scripts\python.exe scripts\demo.py` (see the README).
 
 ## B. With your account
 
-- [ ] Connect from Firefox; then try Edge and Brave (with and without Administrator)
+- [ ] Connect from Firefox, open and closed; then try Edge and Brave (expect a clear refusal when their cookies are App-Bound)
 - [ ] Manual `CAUTH` connects
 - [ ] Your enrolled courses are listed (first check of the real memberships reply)
 - [ ] Download one small course, PDFs only; then videos; both sets are present

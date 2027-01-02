@@ -147,6 +147,7 @@
             <button type="button" id="disconnect">Disconnect</button>
           </div>
         </div>
+        <p id="connect-error" class="banner" role="alert" hidden></p>
         <form id="browser-form" class="panel">
           <h3>Use your browser sign-in</h3>
           <p>Sign in at coursera.org in the browser first. Only your Coursera cookies are read,
@@ -161,8 +162,9 @@
             </label>
             <button type="submit" class="primary">Connect</button>
           </div>
-          <p class="muted">Firefox is the most reliable. Edge and Brave may need the app to be run as
-            Administrator, and Chrome is not supported.</p>
+          <p class="muted">Firefox works best. Current Edge and Brave usually encrypt their cookies
+            so that other programs cannot read them; paste the CAUTH value then. Chrome is not
+            supported.</p>
         </form>
         <details class="panel">
           <summary>If that does not work: paste the CAUTH value</summary>

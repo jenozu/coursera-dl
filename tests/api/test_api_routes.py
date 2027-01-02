@@ -47,6 +47,17 @@ def test_browser_read_failure_is_a_typed_error(app, monkeypatch):
     assert (reply.status_code, code(reply)) == (400, "browser_cookies")
 
 
+def test_browser_failure_reaches_the_page_with_its_reason(app, monkeypatch):
+    from coursera_app import browser_auth
+
+    def fail(browser):
+        raise browser_auth.BrowserCookieError("Edge is still running.", "Close Edge.")
+
+    monkeypatch.setattr(browser_auth, "read_coursera_cookies_from_browser", fail)
+    error = app.post("/api/auth/connect", {"browser": "edge"}).json()["error"]
+    assert (error["message"], error["hint"]) == ("Edge is still running.", "Close Edge.")
+
+
 @pytest.mark.parametrize("slug", ["../x", "UPPER", "a/b", "https://evil.example/learn/x"])
 def test_invalid_slug_returns_invalid_slug_error(app, slug):
     app.connect()

@@ -55,7 +55,8 @@ Demo mode runs the real app against a pretend Coursera on your computer. To conn
 |---|---|
 | "Python 3.12 or 3.11 was not found" | Install one from python.org, then run `start.cmd` again |
 | "Another copy of the app is already using this database" | The app is already running; use its window |
-| Edge or Brave cannot be read | Close the browser, or run `start.cmd` as Administrator, or use Firefox or `CAUTH`. Chrome is not supported |
+| Edge or Brave cannot be read | Current versions usually encrypt cookies for the browser only, and the app does not bypass that: use Firefox or paste `CAUTH`. Chrome is not supported |
+| Connecting fails | The launcher window and `data\logs\app.log` say why. `.venv\Scripts\python.exe -m coursera_app.browser_auth` tests browser reading without contacting Coursera |
 | "Session expired" | Sign in at coursera.org again, then reconnect. Paused downloads continue |
 | Path too long, or storage errors | Choose a shorter download folder in Settings |
 | Anything else | See the **Activity** screen and `data\logs\app.log` |
